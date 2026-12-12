@@ -32,6 +32,7 @@ class OllamaProvider(AIProvider):
         user_prompt: str,
         image_paths: list[str] | None = None,
         *,
+        pdf_paths: list[str] | None = None,
         consent_granted: bool = False,
     ) -> dict[str, Any]:
         # Local model: no cloud consent required

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import html
 import os
 import re
 import sys
@@ -46,6 +47,7 @@ from PySide6.QtWidgets import (
     QTableWidget,
     QTableWidgetItem,
     QTabWidget,
+    QTextBrowser,
     QTextEdit,
     QToolBar,
     QVBoxLayout,
@@ -58,11 +60,22 @@ from app.components.topology_canvas import DEVICE_COLORS, TopologyCanvas
 from app.components.workers import PipelineWorker
 from app.themes import get_theme_stylesheet
 from app.translations import Translator
-from app.ui.dialogs import AddDeviceDialog, AddLinkDialog, ExportDialog
+from app.ui.dialogs import AddDeviceDialog, AddLinkDialog, ApiKeySetupDialog, ExportDialog
 from core.config_engine import CiscoConfigEngine
 from core.document_parser.parser import SUPPORTED_EXTENSIONS
 from core.pipeline import PacketLabPipeline
 from integrations.ai_providers import AIProviderRegistry
+from integrations.ai_providers.registry import DEFAULT_BASE_URLS
+
+PAGE_DASHBOARD = 0
+PAGE_NEW_EXERCISE = 1
+PAGE_TOPOLOGY = 2
+PAGE_AI_ANSWER = 3
+PAGE_CONFIG = 4
+PAGE_IP_TABLE = 5
+PAGE_VALIDATION = 6
+PAGE_HISTORY = 7
+PAGE_SETTINGS = 8
 from models.device_catalog import DEVICE_CATALOG
 from models.exercise import ExerciseProject, GenerationMode
 from models.validation import ValidationSeverity
@@ -150,6 +163,199 @@ def _make_card(
             hdr.addWidget(s_lbl)
         layout.addLayout(hdr)
     return card, layout, t_lbl, s_lbl
+
+
+def _md_to_simple_html(md_text: str, code_bg: str, code_fg: str, border_col: str) -> str:
+    """Convert lightweight Markdown (headings, bullets, bold, inline code) to safe HTML."""
+    out: list[str] = []
+    in_list = False
+
+    def fmt_inline(s: str) -> str:
+        esc = html.escape(s)
+        esc = re.sub(
+            r"`([^`]+)`",
+            rf'<code style="background:{code_bg};color:{code_fg};padding:1px 5px;border-radius:4px;font-family:Cascadia Code,Consolas,monospace;font-size:12px;">\1</code>',
+            esc,
+        )
+        esc = re.sub(r"\*\*([^*]+)\*\*", r"<b>\1</b>", esc)
+        return esc
+
+    for raw_line in (md_text or "").splitlines():
+        line = raw_line.strip()
+        if not line:
+            if in_list:
+                out.append("</ul>")
+                in_list = False
+            continue
+        if line.startswith("### "):
+            if in_list:
+                out.append("</ul>")
+                in_list = False
+            out.append(f'<h3 style="margin:12px 0 6px 0;font-size:14px;">{fmt_inline(line[4:])}</h3>')
+        elif line.startswith("## "):
+            if in_list:
+                out.append("</ul>")
+                in_list = False
+            out.append(
+                f'<h2 style="margin:14px 0 6px 0;font-size:16px;padding-bottom:4px;border-bottom:1px solid {border_col};">{fmt_inline(line[3:])}</h2>'
+            )
+        elif line.startswith("# "):
+            if in_list:
+                out.append("</ul>")
+                in_list = False
+            out.append(f'<h2 style="margin:14px 0 6px 0;font-size:17px;">{fmt_inline(line[2:])}</h2>')
+        elif line.startswith(("- ", "• ", "* ")):
+            if not in_list:
+                out.append('<ul style="margin:4px 0 8px 18px;padding:0;">')
+                in_list = True
+            out.append(f'<li style="margin:3px 0;">{fmt_inline(line[2:])}</li>')
+        else:
+            if in_list:
+                out.append("</ul>")
+                in_list = False
+            out.append(f'<p style="margin:5px 0;line-height:1.5;">{fmt_inline(line)}</p>')
+    if in_list:
+        out.append("</ul>")
+    return "\n".join(out)
+
+
+def _render_project_answer_html(
+    project: ExerciseProject | None,
+    *,
+    lang_mode: str = "bilingual",
+    dark: bool = False,
+) -> str:
+    text_fg = "#F1F5F9" if dark else "#0F172A"
+    muted = "#94A3B8" if dark else "#475569"
+    border = "#22344F" if dark else "#DCE4EF"
+    card_bg = "#152338" if dark else "#F8FAFC"
+    th_bg = "#1A2B45" if dark else "#EEF2F7"
+    code_bg = "#0D1522" if dark else "#0F172A"
+    code_fg = "#E2EEFB"
+    inline_bg = "#1E3250" if dark else "#EFF6FF"
+    inline_fg = "#93C5FD" if dark else "#1D4ED8"
+    accent = "#60A5FA" if dark else "#2563EB"
+
+    if project is None:
+        return (
+            f'<div style="color:{muted};padding:30px;text-align:center;">'
+            f'<h2 style="color:{text_fg};margin-bottom:8px;">No PDF or Exercise Solved Yet</h2>'
+            f'<p>Go to <b>New Exercise</b>, upload a Cisco lab <b>.pdf</b> file, select your AI provider '
+            f'(Gemini / OpenAI / Claude / OpenRouter / Ollama / Offline), and click '
+            f'<b>Solve PDF with AI &amp; Generate .pkt</b>.</p>'
+            f"</div>"
+        )
+
+    sections: list[str] = []
+
+    # 1. Summary banner
+    sum_en = project.ai_answer_summary_en.strip()
+    sum_km = project.ai_answer_summary_km.strip()
+    sum_parts: list[str] = []
+    if lang_mode in ("en", "bilingual") and sum_en:
+        sum_parts.append(f'<p style="margin:4px 0;line-height:1.55;">{html.escape(sum_en)}</p>')
+    if lang_mode in ("km", "bilingual") and sum_km:
+        sum_parts.append(f'<p style="margin:4px 0;line-height:1.65;">{html.escape(sum_km)}</p>')
+    if sum_parts:
+        sections.append(
+            f'<div style="background:{card_bg};border:1px solid {border};border-left:4px solid {accent};'
+            f'border-radius:8px;padding:12px 14px;margin-bottom:14px;">'
+            f'<div style="font-weight:700;color:{accent};margin-bottom:4px;">Solution Summary / សង្ខេបដំណោះស្រាយ</div>'
+            + "".join(sum_parts)
+            + "</div>"
+        )
+
+    # 2. Direct PDF Q&A Answers (if any)
+    if project.qa_answers:
+        qa_html = [
+            f'<h2 style="margin:14px 0 8px 0;font-size:16px;border-bottom:1px solid {border};padding-bottom:4px;">'
+            f"PDF Questions &amp; AI Answers ({len(project.qa_answers)})</h2>"
+        ]
+        for idx, qa in enumerate(project.qa_answers, start=1):
+            ans_bits = []
+            if lang_mode in ("en", "bilingual") and qa.answer_en:
+                ans_bits.append(f'<p style="margin:4px 0;">{html.escape(qa.answer_en)}</p>')
+            if lang_mode in ("km", "bilingual") and qa.answer_km:
+                ans_bits.append(f'<p style="margin:4px 0;color:{muted};">{html.escape(qa.answer_km)}</p>')
+            qa_html.append(
+                f'<div style="background:{card_bg};border:1px solid {border};border-radius:8px;'
+                f'padding:10px 12px;margin-bottom:8px;">'
+                f'<div style="font-weight:700;color:{text_fg};">Q{idx}: {html.escape(qa.question)}</div>'
+                + "".join(ans_bits)
+                + "</div>"
+            )
+        sections.append("\n".join(qa_html))
+
+    # 3. Detailed Explanation Markdown (EN / KM)
+    if lang_mode in ("en", "bilingual") and project.ai_answer_markdown_en:
+        sections.append(_md_to_simple_html(project.ai_answer_markdown_en, inline_bg, inline_fg, border))
+    if lang_mode in ("km", "bilingual") and project.ai_answer_markdown_km:
+        sections.append(_md_to_simple_html(project.ai_answer_markdown_km, inline_bg, inline_fg, border))
+
+    # 4. IP Addressing Table
+    if project.devices:
+        rows_html: list[str] = []
+        for dev in project.devices:
+            if not dev.interfaces:
+                rows_html.append(
+                    f"<tr><td><b>{html.escape(dev.hostname)}</b></td><td>{html.escape(dev.model)}</td>"
+                    f"<td>-</td><td>{'DHCP' if dev.dhcp_enabled else '-'}</td><td>-</td>"
+                    f"<td>{html.escape(dev.default_gateway or '-')}</td></tr>"
+                )
+            for ic in dev.interfaces:
+                ip_txt = "DHCP" if (dev.dhcp_enabled or ic.dhcp_client) else (ic.ip_address or "-")
+                rows_html.append(
+                    f"<tr><td><b>{html.escape(dev.hostname)}</b></td><td>{html.escape(dev.model)}</td>"
+                    f"<td>{html.escape(ic.name)}</td><td>{html.escape(ip_txt)}</td>"
+                    f"<td>{html.escape(ic.subnet_mask or '-')}</td>"
+                    f"<td>{html.escape(dev.default_gateway or '-')}</td></tr>"
+                )
+        sections.append(
+            f'<h2 style="margin:16px 0 8px 0;font-size:16px;border-bottom:1px solid {border};padding-bottom:4px;">'
+            f"IP Addressing Summary</h2>"
+            f'<table width="100%" cellspacing="0" cellpadding="6" style="border-collapse:collapse;border:1px solid {border};">'
+            f'<tr style="background:{th_bg};text-align:left;">'
+            f"<th>Device</th><th>Model</th><th>Interface</th><th>IPv4</th><th>Mask</th><th>Gateway</th></tr>"
+            + "".join(rows_html)
+            + "</table>"
+        )
+
+    # 5. Per-device Cisco IOS Configuration Summary
+    if project.device_configs:
+        cfg_parts = [
+            f'<h2 style="margin:16px 0 8px 0;font-size:16px;border-bottom:1px solid {border};padding-bottom:4px;">'
+            f"Generated Cisco IOS Configurations</h2>"
+        ]
+        for host, lines in project.device_configs.items():
+            if not lines:
+                continue
+            body = html.escape("\n".join(lines))
+            cfg_parts.append(
+                f'<div style="margin:8px 0 4px 0;font-weight:700;color:{accent};">{html.escape(host)}</div>'
+                f'<pre style="background:{code_bg};color:{code_fg};padding:10px 12px;border-radius:8px;'
+                f'font-family:Cascadia Code,Consolas,monospace;font-size:12px;white-space:pre-wrap;">{body}</pre>'
+            )
+        sections.append("\n".join(cfg_parts))
+
+    # 6. Verification Commands
+    if project.verification_commands:
+        items = "".join(
+            f'<li style="margin:3px 0;"><code style="background:{inline_bg};color:{inline_fg};'
+            f'padding:2px 6px;border-radius:4px;font-family:Cascadia Code,Consolas,monospace;">'
+            f"{html.escape(cmd)}</code></li>"
+            for cmd in project.verification_commands
+        )
+        sections.append(
+            f'<h2 style="margin:16px 0 8px 0;font-size:16px;border-bottom:1px solid {border};padding-bottom:4px;">'
+            f"Verification Commands / ពាក្យបញ្ជាផ្ទៀងផ្ទាត់</h2>"
+            f'<ul style="margin:4px 0 10px 18px;padding:0;">{items}</ul>'
+        )
+
+    return (
+        f'<div style="color:{text_fg};font-family:Segoe UI,Khmer OS Siemreap,Khmer UI,sans-serif;font-size:13px;">'
+        + "\n".join(sections)
+        + "</div>"
+    )
 
 
 def _make_page_header(title: str, subtitle: str) -> tuple[QVBoxLayout, QLabel, QLabel]:
@@ -420,14 +626,15 @@ class PacketLabMainWindow(QMainWindow):
         self.h_split = QSplitter(Qt.Orientation.Horizontal)
 
         self.pages = QStackedWidget()
-        self.pages.addWidget(self._build_dashboard_page())     # 0
-        self.pages.addWidget(self._build_new_exercise_page())  # 1
-        self.pages.addWidget(self._build_topology_page())      # 2
-        self.pages.addWidget(self._build_config_page())        # 3
-        self.pages.addWidget(self._build_ip_table_page())      # 4
-        self.pages.addWidget(self._build_validation_page())    # 5
-        self.pages.addWidget(self._build_history_page())       # 6
-        self.pages.addWidget(self._build_settings_page())      # 7
+        self.pages.addWidget(self._build_dashboard_page())     # 0 PAGE_DASHBOARD
+        self.pages.addWidget(self._build_new_exercise_page())  # 1 PAGE_NEW_EXERCISE
+        self.pages.addWidget(self._build_topology_page())      # 2 PAGE_TOPOLOGY
+        self.pages.addWidget(self._build_ai_answer_page())     # 3 PAGE_AI_ANSWER
+        self.pages.addWidget(self._build_config_page())        # 4 PAGE_CONFIG
+        self.pages.addWidget(self._build_ip_table_page())      # 5 PAGE_IP_TABLE
+        self.pages.addWidget(self._build_validation_page())    # 6 PAGE_VALIDATION
+        self.pages.addWidget(self._build_history_page())       # 7 PAGE_HISTORY
+        self.pages.addWidget(self._build_settings_page())      # 8 PAGE_SETTINGS
 
         self.right_sidebar = self._build_right_sidebar()
 
@@ -468,6 +675,7 @@ class PacketLabMainWindow(QMainWindow):
             "nav_dashboard",
             "nav_new_exercise",
             "nav_topology",
+            "nav_ai_answer",
             "nav_config",
             "nav_ip_table",
             "nav_validation",
@@ -478,6 +686,7 @@ class PacketLabMainWindow(QMainWindow):
             "dashboard",
             "new_exercise",
             "topology",
+            "answer",
             "config",
             "ip_table",
             "validation",
@@ -486,11 +695,11 @@ class PacketLabMainWindow(QMainWindow):
         ]
         for key, icon_name in zip(self.nav_keys, self._nav_icon_names):
             item = QListWidgetItem(make_icon(icon_name, "#94A3B8", 16), self.translator.t(key))
-            item.setSizeHint(QSize(218, 39))
+            item.setSizeHint(QSize(218, 36))
             self.nav_list.addItem(item)
         self.nav_list.setCurrentRow(0)
         self.nav_list.currentRowChanged.connect(self._on_nav_changed)
-        self.nav_list.setFixedHeight(len(self.nav_keys) * 41 + 8)
+        self.nav_list.setFixedHeight(len(self.nav_keys) * 38 + 8)
         self._update_nav_icons(0)
         layout.addWidget(self.nav_list)
 
@@ -991,11 +1200,25 @@ class PacketLabMainWindow(QMainWindow):
         p_idx = self.provider_quick_combo.findData(saved_prov)
         if p_idx >= 0:
             self.provider_quick_combo.setCurrentIndex(p_idx)
+        self.provider_quick_combo.currentIndexChanged.connect(self._update_quick_key_badge)
+
+        self.lbl_quick_key_status = QLabel("No Key Needed")
+        self.lbl_quick_key_status.setObjectName("StatusPillInfo")
+
+        self.btn_quick_api_key = QPushButton("API Key")
+        self.btn_quick_api_key.setObjectName("GhostBtn")
+        self.btn_quick_api_key.setToolTip("Add, view status, or test your Gemini / OpenAI / Claude / OpenRouter API key")
+        self.btn_quick_api_key.clicked.connect(self._open_api_key_dialog)
+        self._theme_icon_buttons.append((self.btn_quick_api_key, "key"))
+
         top_meta.addWidget(QLabel("Title:"))
         top_meta.addWidget(self.project_name_edit, 1)
-        top_meta.addWidget(QLabel("Analyzer:"))
+        top_meta.addWidget(QLabel("AI:"))
         top_meta.addWidget(self.provider_quick_combo)
+        top_meta.addWidget(self.lbl_quick_key_status)
+        top_meta.addWidget(self.btn_quick_api_key)
         prl.addLayout(top_meta)
+        self._update_quick_key_badge()
 
         self.prompt_edit = QTextEdit()
         self.prompt_edit.setPlaceholderText(self.translator.t("prompt_placeholder"))
@@ -1077,6 +1300,102 @@ class PacketLabMainWindow(QMainWindow):
         self.canvas.device_double_clicked.connect(self._on_canvas_device_double_clicked)
         cl.addWidget(self.canvas)
         layout.addWidget(canvas_card, 1)
+        return page
+
+    def _build_ai_answer_page(self) -> QWidget:
+        page = QWidget()
+        page.setObjectName("PageContainer")
+        layout = QVBoxLayout(page)
+        layout.setContentsMargins(18, 16, 18, 16)
+        layout.setSpacing(12)
+
+        top_row = QHBoxLayout()
+        hdr, self.lbl_answer_title, self.lbl_answer_sub = _make_page_header(
+            "AI Solution Answer & Native .pkt File",
+            "Complete step-by-step Cisco solution, PDF Q&A answers, and verified Packet Tracer (.pkt) file ready to open.",
+        )
+        top_row.addLayout(hdr, 1)
+
+        self.answer_lang_combo = QComboBox()
+        self.answer_lang_combo.addItem("Bilingual (EN + ខ្មែរ)", "bilingual")
+        self.answer_lang_combo.addItem("English", "en")
+        self.answer_lang_combo.addItem("ភាសាខ្មែរ (Khmer)", "km")
+        self.answer_lang_combo.currentIndexChanged.connect(self._refresh_ai_answer_view)
+
+        btn_copy_ans = QPushButton("Copy Answer")
+        btn_copy_ans.setObjectName("GhostBtn")
+        btn_copy_ans.clicked.connect(self._copy_full_answer)
+        self._theme_icon_buttons.append((btn_copy_ans, "copy"))
+
+        top_row.addWidget(self.answer_lang_combo, 0, Qt.AlignmentFlag.AlignVCenter)
+        top_row.addWidget(btn_copy_ans, 0, Qt.AlignmentFlag.AlignVCenter)
+        layout.addLayout(top_row)
+
+        # Native .pkt Deliverable Card
+        pkt_card = QFrame()
+        pkt_card.setObjectName("PktResultCard")
+        pl = QVBoxLayout(pkt_card)
+        pl.setContentsMargins(16, 14, 16, 14)
+        pl.setSpacing(8)
+
+        pkt_top = QHBoxLayout()
+        pkt_top.setSpacing(8)
+        self.ans_pkt_pill = QLabel("○ Pending .pkt")
+        self.ans_pkt_pill.setObjectName("StatusPillWarn")
+        self.ans_provider_pill = QLabel("Analyzer: offline")
+        self.ans_provider_pill.setObjectName("StatusPillInfo")
+        self.ans_pkt_title = QLabel("Native .pkt File Not Generated Yet")
+        self.ans_pkt_title.setObjectName("CardTitle")
+        pkt_top.addWidget(self.ans_pkt_pill)
+        pkt_top.addWidget(self.ans_pkt_title, 1)
+        pkt_top.addWidget(self.ans_provider_pill)
+        pl.addLayout(pkt_top)
+
+        self.ans_pkt_meta = QLabel("Upload a Cisco lab PDF in New Exercise and click 'Solve PDF with AI & Generate .pkt'.")
+        self.ans_pkt_meta.setObjectName("CardSubtitle")
+        self.ans_pkt_meta.setWordWrap(True)
+        pl.addWidget(self.ans_pkt_meta)
+
+        pkt_btns = QHBoxLayout()
+        pkt_btns.setSpacing(8)
+        btn_ans_open_pt = QPushButton("Open in Packet Tracer")
+        btn_ans_open_pt.setObjectName("AmberBtn")
+        btn_ans_open_pt.setIcon(make_icon("play", "#14263D", 14))
+        btn_ans_open_pt.clicked.connect(self.action_open_in_packet_tracer)
+
+        btn_ans_save_pkt = QPushButton("Save .pkt As...")
+        btn_ans_save_pkt.setObjectName("AccentBtn")
+        btn_ans_save_pkt.setIcon(make_icon("save", "#FFFFFF", 14))
+        btn_ans_save_pkt.clicked.connect(self.action_save_pkt_as)
+
+        btn_ans_folder = QPushButton("Open Folder")
+        btn_ans_folder.setObjectName("GhostBtn")
+        btn_ans_folder.clicked.connect(self._open_active_export_folder)
+        self._theme_icon_buttons.append((btn_ans_folder, "folder"))
+
+        btn_ans_topo = QPushButton("View Topology")
+        btn_ans_topo.setObjectName("GhostBtn")
+        btn_ans_topo.clicked.connect(lambda: self.nav_list.setCurrentRow(PAGE_TOPOLOGY))
+        self._theme_icon_buttons.append((btn_ans_topo, "topology"))
+
+        btn_ans_bundle = QPushButton("Export Bundle")
+        btn_ans_bundle.setObjectName("GhostBtn")
+        btn_ans_bundle.clicked.connect(self.action_export_dialog)
+        self._theme_icon_buttons.append((btn_ans_bundle, "export"))
+
+        for b in (btn_ans_open_pt, btn_ans_save_pkt, btn_ans_folder, btn_ans_topo, btn_ans_bundle):
+            pkt_btns.addWidget(b)
+        pkt_btns.addStretch(1)
+        pl.addLayout(pkt_btns)
+        layout.addWidget(pkt_card)
+
+        # Rich AI Answer Browser
+        self.answer_browser = QTextBrowser()
+        self.answer_browser.setObjectName("AnswerViewer")
+        self.answer_browser.setOpenExternalLinks(True)
+        self.answer_browser.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        self.answer_browser.setHtml(_render_project_answer_html(None, dark=self.current_theme == "dark"))
+        layout.addWidget(self.answer_browser, 1)
         return page
 
     def _build_config_page(self) -> QWidget:
@@ -1406,23 +1725,64 @@ class PacketLabMainWindow(QMainWindow):
         for p in AIProviderRegistry.available_providers():
             self.set_provider_combo.addItem(str(p["name"]), str(p["id"]))
         self.set_ai_model = QLineEdit()
-        self.set_ai_model.setPlaceholderText("e.g. gpt-4o / claude-3-5-sonnet-latest / gemini-2.5-flash / llama3.1")
-        self.set_ollama_url = QLineEdit("http://127.0.0.1:11434")
+        self.set_ai_model.setPlaceholderText(
+            "e.g. gemini-4-neon / gemini-4-carbon / gpt-4o / claude-sonnet-4-20250514 / llama3.1"
+        )
+        self.set_thinking_combo = QComboBox()
+        self.set_thinking_combo.addItem("High (Recommended — Deep Reasoning)", "high")
+        self.set_thinking_combo.addItem("XHigh (Maximum Reasoning — Complex Labs)", "xhigh")
+        self.set_thinking_combo.addItem("Medium (Balanced Speed & Depth)", "medium")
+        self.set_thinking_combo.addItem("Low (Fastest Response)", "low")
+        self.set_openrouter_url = QLineEdit(DEFAULT_BASE_URLS["openrouter"])
+        self.set_ollama_url = QLineEdit(DEFAULT_BASE_URLS["ollama"])
 
         self.key_edits: dict[str, QLineEdit] = {}
-        for pid, label in (("openai", "OpenAI API Key"), ("claude", "Claude API Key"), ("gemini", "Gemini API Key")):
+        for pid, label in (
+            ("gemini", "Google Gemini API Key"),
+            ("openai", "OpenAI API Key"),
+            ("claude", "Anthropic Claude API Key"),
+            ("openrouter", "OpenRouter / Custom API Key"),
+        ):
+            row_w = QWidget()
+            row_w.setObjectName("KeyRow")
+            row_w.setStyleSheet("QWidget#KeyRow { background: transparent; border: none; }")
+            rl = QHBoxLayout(row_w)
+            rl.setContentsMargins(0, 0, 0, 0)
+            rl.setSpacing(6)
             le = QLineEdit()
             le.setEchoMode(QLineEdit.EchoMode.Password)
             le.setPlaceholderText("Stored securely in Windows Credential Manager")
+            btn_eye = QPushButton()
+            btn_eye.setObjectName("GhostBtn")
+            btn_eye.setCheckable(True)
+            btn_eye.setToolTip("Show / Hide API key")
+            btn_eye.setIcon(make_icon("eye", "#64748B", 14))
+            btn_eye.toggled.connect(
+                lambda checked, edit=le: edit.setEchoMode(
+                    QLineEdit.EchoMode.Normal if checked else QLineEdit.EchoMode.Password
+                )
+            )
+            btn_clr = QPushButton("Clear")
+            btn_clr.setObjectName("DangerBtn")
+            btn_clr.clicked.connect(lambda _=False, p_id=pid: self._clear_saved_api_key(p_id))
+            rl.addWidget(le, 1)
+            rl.addWidget(btn_eye)
+            rl.addWidget(btn_clr)
             self.key_edits[pid] = le
-            aif.addRow(f"{label}:", le)
+            aif.addRow(f"{label}:", row_w)
 
         aif.addRow("Default AI Provider:", self.set_provider_combo)
         aif.addRow("Model Override:", self.set_ai_model)
+        aif.addRow("Gemini 4 Thinking Level:", self.set_thinking_combo)
+        aif.addRow("OpenRouter / Custom URL:", self.set_openrouter_url)
         aif.addRow("Ollama Base URL:", self.set_ollama_url)
 
         ai_btns = QHBoxLayout()
         ai_btns.setSpacing(10)
+        btn_quick_mgr = QPushButton("Quick API Key Manager...")
+        btn_quick_mgr.setObjectName("GhostBtn")
+        btn_quick_mgr.clicked.connect(self._open_api_key_dialog)
+        self._theme_icon_buttons.append((btn_quick_mgr, "key"))
         btn_test_ai = QPushButton("Test AI Provider")
         btn_test_ai.setObjectName("GhostBtn")
         btn_test_ai.clicked.connect(self._test_ai_connection)
@@ -1430,6 +1790,7 @@ class PacketLabMainWindow(QMainWindow):
         btn_save_settings.setObjectName("AccentBtn")
         btn_save_settings.setIcon(make_icon("save", "#FFFFFF", 14))
         btn_save_settings.clicked.connect(self._save_settings)
+        ai_btns.addWidget(btn_quick_mgr)
         ai_btns.addWidget(btn_test_ai)
         ai_btns.addWidget(btn_save_settings)
         ai_btns.addStretch(1)
@@ -1474,19 +1835,134 @@ class PacketLabMainWindow(QMainWindow):
     # ------------------------------------------------------------------ #
     # Core Workflow Actions (Analyze, Build, Configure, Validate, Export)
     # ------------------------------------------------------------------ #
+    def _update_quick_key_badge(self) -> None:
+        if not hasattr(self, "lbl_quick_key_status"):
+            return
+        pid = str(self.provider_quick_combo.currentData() or "offline")
+        t = self.translator.t
+        if not AIProviderRegistry.requires_api_key(pid):
+            text = f"● {t('api_key_local')}"
+            obj = "StatusPillInfo"
+        else:
+            src = self.pipeline.credentials.key_source(pid)
+            if src == "keyring":
+                text = f"● {t('api_key_ready')}"
+                obj = "StatusPillOk"
+            elif src == "env":
+                text = f"● {t('api_key_env')}"
+                obj = "StatusPillOk"
+            elif src == "memory":
+                text = f"● {t('api_key_ready')}"
+                obj = "StatusPillOk"
+            else:
+                text = f"○ {t('api_key_missing')}"
+                obj = "StatusPillWarn"
+        self.lbl_quick_key_status.setText(text)
+        if self.lbl_quick_key_status.objectName() != obj:
+            self.lbl_quick_key_status.setObjectName(obj)
+            self.lbl_quick_key_status.style().unpolish(self.lbl_quick_key_status)
+            self.lbl_quick_key_status.style().polish(self.lbl_quick_key_status)
+
+    def _open_api_key_dialog(self, provider_id: str | None = None) -> bool:
+        init_pid = (
+            provider_id
+            if isinstance(provider_id, str) and provider_id
+            else str(self.provider_quick_combo.currentData() or "gemini")
+        )
+        dlg = ApiKeySetupDialog(
+            self.pipeline.credentials,
+            self.pipeline.db,
+            self.pipeline.ai_registry,
+            initial_provider=init_pid,
+            parent=self,
+        )
+        if dlg.exec() == ApiKeySetupDialog.DialogCode.Accepted:
+            chosen = dlg.selected_provider
+            p_idx = self.provider_quick_combo.findData(chosen)
+            if p_idx >= 0:
+                self.provider_quick_combo.setCurrentIndex(p_idx)
+            self._update_quick_key_badge()
+            self.refresh_settings_ui()
+            self._show_toast(f"AI provider '{chosen}' & API key configured", kind="success")
+            return True
+        self._update_quick_key_badge()
+        self.refresh_settings_ui()
+        return False
+
+    def _clear_saved_api_key(self, pid: str) -> None:
+        self.pipeline.credentials.delete_api_key(pid)
+        if pid in self.key_edits:
+            self.key_edits[pid].clear()
+            self.key_edits[pid].setPlaceholderText("Stored securely in Windows Credential Manager")
+        self._update_quick_key_badge()
+        self._show_toast(f"Cleared saved API key for {pid}", kind="info")
+
+    def _ensure_provider_ready(self, provider_id: str) -> tuple[str, bool]:
+        """Ensure cloud provider has an API key and explicit user consent before running."""
+        pid = provider_id
+        if AIProviderRegistry.requires_api_key(pid) and not self.pipeline.credentials.has_api_key(pid):
+            ok = self._open_api_key_dialog(pid)
+            pid = str(self.provider_quick_combo.currentData() or pid)
+            if not ok or (
+                AIProviderRegistry.requires_api_key(pid)
+                and not self.pipeline.credentials.has_api_key(pid)
+            ):
+                ans = QMessageBox.question(
+                    self,
+                    "API Key Missing",
+                    f"No API key is configured for '{pid}'.\n\n"
+                    "Would you like to continue with the built-in Offline Deterministic Cisco Analyzer instead?",
+                    QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
+                    QMessageBox.StandardButton.Yes,
+                )
+                if ans == QMessageBox.StandardButton.Yes:
+                    return "offline", False
+                return "", False
+        consent = self._ensure_cloud_consent(pid)
+        if pid not in ("offline", "ollama") and not consent:
+            self.log(f"Cloud upload consent declined for '{pid}'. Switching to Offline analyzer.")
+            return "offline", False
+        return pid, consent
+
+    def _resolve_provider_model_and_url(self, provider_id: str) -> tuple[str | None, str, str]:
+        model_override = (
+            self.pipeline.db.get_setting(f"ai_model_{provider_id}")
+            or (
+                self.pipeline.db.get_setting("ai_model")
+                if self.pipeline.db.get_setting("ai_provider") == provider_id
+                else None
+            )
+            or None
+        )
+        ollama_url = self.pipeline.db.get_setting("ollama_url") or DEFAULT_BASE_URLS["ollama"]
+        openrouter_url = self.pipeline.db.get_setting("openrouter_url") or DEFAULT_BASE_URLS["openrouter"]
+        return model_override, ollama_url, openrouter_url
+
     def _ensure_cloud_consent(self, provider_id: str) -> bool:
         if provider_id in ("offline", "ollama"):
             return False
-        name_map = {"openai": "OpenAI API", "claude": "Anthropic Claude API", "gemini": "Google Gemini API"}
+        if bool(self.pipeline.db.get_setting(f"cloud_consent_{provider_id}", False)):
+            return True
+        name_map = {
+            "openai": "OpenAI API",
+            "claude": "Anthropic Claude API",
+            "gemini": "Google Gemini API",
+            "openrouter": "OpenRouter / Custom API",
+        }
         pname = name_map.get(provider_id, provider_id)
-        ans = QMessageBox.question(
-            self,
-            self.translator.t("consent_title"),
-            self.translator.t("consent_body", provider=pname),
-            QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
-            QMessageBox.StandardButton.No,
-        )
-        return ans == QMessageBox.StandardButton.Yes
+        box = QMessageBox(self)
+        box.setIcon(QMessageBox.Icon.Question)
+        box.setWindowTitle(self.translator.t("consent_title"))
+        box.setText(self.translator.t("consent_body", provider=pname))
+        box.setStandardButtons(QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No)
+        box.setDefaultButton(QMessageBox.StandardButton.Yes)
+        remember_cb = QCheckBox("Remember my consent for this provider")
+        box.setCheckBox(remember_cb)
+        ans = box.exec()
+        approved = ans == QMessageBox.StandardButton.Yes
+        if approved and remember_cb.isChecked():
+            self.pipeline.db.set_setting(f"cloud_consent_{provider_id}", True)
+        return approved
 
     def _activate_busy_ui(self) -> None:
         if not self._worker_busy or self._busy_ui_active:
@@ -1571,18 +2047,17 @@ class PacketLabMainWindow(QMainWindow):
                 "No Exercise Provided",
                 "Upload at least one exercise file (PDF/DOCX/Image/TXT/PKT) or enter a prompt in New Exercise.",
             )
-            self.nav_list.setCurrentRow(1)
+            self.nav_list.setCurrentRow(PAGE_NEW_EXERCISE)
             return
 
-        provider_id = self.provider_quick_combo.currentData() or "offline"
-        consent = self._ensure_cloud_consent(provider_id)
-        if provider_id not in ("offline", "ollama") and not consent:
-            self.log(f"Cloud upload consent declined for '{provider_id}'. Switching to Offline analyzer.")
-            provider_id = "offline"
+        selected_pid = str(self.provider_quick_combo.currentData() or "offline")
+        provider_id, consent = self._ensure_provider_ready(selected_pid)
+        if not provider_id:
+            return
 
         mode = GenerationMode(self.mode_combo.currentData())
-        model_override = self.pipeline.db.get_setting("ai_model") or None
-        ollama_url = self.pipeline.db.get_setting("ollama_url") or "http://127.0.0.1:11434"
+        model_override, ollama_url, openrouter_url = self._resolve_provider_model_and_url(provider_id)
+        thinking_level = self.pipeline.db.get_setting("gemini_thinking_level", "high")
         title = self.project_name_edit.text().strip()
 
         def done(proj: ExerciseProject) -> None:
@@ -1590,8 +2065,9 @@ class PacketLabMainWindow(QMainWindow):
             self._dashboard_dirty = True
             self._history_dirty = True
             self._refresh_all_project_views(reload_canvas=True)
-            self.nav_list.setCurrentRow(2)
+            self.nav_list.setCurrentRow(PAGE_AI_ANSWER)
             self.log(f"Analysis finished: {len(proj.devices)} devices, {len(proj.links)} links.")
+            self._show_toast("AI analysis complete — review answer or save .pkt", kind="success")
 
         self._start_worker(
             self.pipeline.analyze_exercise,
@@ -1603,6 +2079,8 @@ class PacketLabMainWindow(QMainWindow):
             provider_id=provider_id,
             ai_model=model_override,
             ollama_url=ollama_url,
+            custom_base_url=openrouter_url,
+            thinking_level=thinking_level,
             consent_granted=consent,
             project_name=title,
             progress=True,
@@ -1618,7 +2096,7 @@ class PacketLabMainWindow(QMainWindow):
             self._dashboard_dirty = True
             self._history_dirty = True
             self._refresh_all_project_views(reload_canvas=True)
-            self.nav_list.setCurrentRow(2)
+            self.nav_list.setCurrentRow(PAGE_TOPOLOGY)
 
         self._start_worker(self.pipeline.build_topology, done, self.project, progress=True)
 
@@ -1633,7 +2111,7 @@ class PacketLabMainWindow(QMainWindow):
             self.project = proj
             self._history_dirty = True
             self._refresh_all_project_views(reload_canvas=False)
-            self.nav_list.setCurrentRow(3)
+            self.nav_list.setCurrentRow(PAGE_CONFIG)
 
         self._start_worker(self.pipeline.generate_configurations, done, self.project, progress=True)
 
@@ -1646,7 +2124,7 @@ class PacketLabMainWindow(QMainWindow):
             self._dashboard_dirty = True
             self._history_dirty = True
             self._refresh_all_project_views(reload_canvas=False)
-            self.nav_list.setCurrentRow(5)
+            self.nav_list.setCurrentRow(PAGE_VALIDATION)
 
         pkt_existing = self.project.export_paths.get("pkt")
         self._start_worker(
@@ -1782,17 +2260,17 @@ class PacketLabMainWindow(QMainWindow):
     def action_run_full_pipeline(self) -> None:
         prompt = self.prompt_edit.toPlainText().strip()
         if not self.uploaded_files and not prompt:
-            QMessageBox.warning(self, "No Exercise Provided", "Upload exercise files or enter a prompt first.")
+            QMessageBox.warning(self, "No Exercise Provided", "Upload a PDF / exercise file or enter a prompt first.")
             return
 
-        provider_id = self.provider_quick_combo.currentData() or "offline"
-        consent = self._ensure_cloud_consent(provider_id)
-        if provider_id not in ("offline", "ollama") and not consent:
-            provider_id = "offline"
+        selected_pid = str(self.provider_quick_combo.currentData() or "offline")
+        provider_id, consent = self._ensure_provider_ready(selected_pid)
+        if not provider_id:
+            return
 
         mode = GenerationMode(self.mode_combo.currentData())
-        model_override = self.pipeline.db.get_setting("ai_model") or None
-        ollama_url = self.pipeline.db.get_setting("ollama_url") or "http://127.0.0.1:11434"
+        model_override, ollama_url, openrouter_url = self._resolve_provider_model_and_url(provider_id)
+        thinking_level = self.pipeline.db.get_setting("gemini_thinking_level", "high")
         title = self.project_name_edit.text().strip()
         files = list(self.uploaded_files)
 
@@ -1805,6 +2283,8 @@ class PacketLabMainWindow(QMainWindow):
                 provider_id=provider_id,
                 ai_model=model_override,
                 ollama_url=ollama_url,
+                custom_base_url=openrouter_url,
+                thinking_level=thinking_level,
                 consent_granted=consent,
                 project_name=title,
                 progress=lambda p, m: progress(int(p * 0.25), m) if progress else None,
@@ -1836,15 +2316,9 @@ class PacketLabMainWindow(QMainWindow):
             self._dashboard_dirty = True
             self._history_dirty = True
             self._refresh_all_project_views(reload_canvas=True)
-            self.nav_list.setCurrentRow(2)
+            self.nav_list.setCurrentRow(PAGE_AI_ANSWER)
             if exp.pkt_success:
-                QMessageBox.information(
-                    self,
-                    "PacketLab AI — Solution Ready",
-                    f"Successfully built, configured, validated, and exported native .pkt file!\n\n"
-                    f"PKT File: {exp.files.get('pkt')}\n"
-                    f"All Deliverables Folder: {exp.output_dir}",
-                )
+                self._show_toast("AI Answer & verified .pkt file are ready!", kind="success", duration_ms=4000)
             else:
                 QMessageBox.warning(
                     self,
@@ -1852,7 +2326,7 @@ class PacketLabMainWindow(QMainWindow):
                     f"{exp.pkt_error}\nFallback configs saved to: {exp.files.get('fallback_txt', exp.output_dir)}",
                 )
 
-        self._start_worker(full_job, done, progress=True)
+        self._start_worker(full_job, done, busy_label="Solving PDF with AI & building .pkt...", progress=True)
 
     def action_open_in_packet_tracer(self) -> None:
         if not self.project:
@@ -1958,8 +2432,69 @@ class PacketLabMainWindow(QMainWindow):
             self._on_device_selected(target_dev)
         self._refresh_learning_tables()
 
-        # Validation Page
+        # Validation Page & AI Answer Page
         self._refresh_validation_view()
+        self._refresh_ai_answer_view()
+
+    def _refresh_ai_answer_view(self) -> None:
+        if not hasattr(self, "answer_browser"):
+            return
+        proj = self.project
+        t = self.translator.t
+        lang_mode = str(self.answer_lang_combo.currentData() or "bilingual")
+        is_dark = self.current_theme == "dark"
+
+        if proj is None:
+            self.ans_pkt_pill.setText("○ Pending .pkt")
+            self.ans_pkt_pill.setObjectName("StatusPillWarn")
+            self.ans_pkt_title.setText(t("pkt_pending_title"))
+            self.ans_pkt_meta.setText(
+                "Upload a Cisco lab PDF in New Exercise and click 'Solve PDF with AI & Generate .pkt'."
+            )
+            self.ans_provider_pill.setText("Analyzer: —")
+        else:
+            self.ans_provider_pill.setText(f"AI: {proj.ai_provider_used}")
+            pkt_path_str = proj.export_paths.get("pkt", "")
+            pkt_file = Path(pkt_path_str) if pkt_path_str else None
+            if pkt_file and pkt_file.exists():
+                size_kb = pkt_file.stat().st_size / 1024.0
+                verified = proj.validation_report and proj.validation_report.pkt_audit_passed is True
+                self.ans_pkt_pill.setText("● VERIFIED .pkt" if verified else "● .pkt Ready")
+                self.ans_pkt_pill.setObjectName("StatusPillOk")
+                self.ans_pkt_title.setText(t("pkt_ready_title"))
+                self.ans_pkt_meta.setText(
+                    f"{pkt_file.name}  ({size_kb:.1f} KB)  •  {len(proj.devices)} devices, {len(proj.links)} links  •  {pkt_file}"
+                )
+            else:
+                self.ans_pkt_pill.setText("○ Save or Open .pkt")
+                self.ans_pkt_pill.setObjectName("StatusPillInfo")
+                self.ans_pkt_title.setText(f"{proj.name} — Ready to compile .pkt")
+                self.ans_pkt_meta.setText(
+                    f"{len(proj.devices)} devices, {len(proj.links)} links analyzed. Click 'Save .pkt As...' or 'Open in Packet Tracer' to generate the native .pkt file."
+                )
+        self.ans_pkt_pill.style().unpolish(self.ans_pkt_pill)
+        self.ans_pkt_pill.style().polish(self.ans_pkt_pill)
+        self.answer_browser.setHtml(
+            _render_project_answer_html(proj, lang_mode=lang_mode, dark=is_dark)
+        )
+
+    def _copy_full_answer(self) -> None:
+        if not self.project:
+            self._show_toast("No solved answer to copy yet.", kind="warning")
+            return
+        plain = self.answer_browser.toPlainText().strip()
+        QApplication.clipboard().setText(plain)
+        self._show_toast("Copied full AI answer to clipboard", kind="success")
+
+    def _open_active_export_folder(self) -> None:
+        if self.project and self.project.export_paths:
+            any_path = next(iter(self.project.export_paths.values()))
+            folder = Path(any_path).parent
+            if folder.exists():
+                os.startfile(str(folder))
+                return
+        EXPORTS_ROOT.mkdir(parents=True, exist_ok=True)
+        os.startfile(str(EXPORTS_ROOT))
 
     def _refresh_issues_list(self) -> None:
         proj = self.project
@@ -1982,6 +2517,7 @@ class PacketLabMainWindow(QMainWindow):
         self._refresh_issues_list()
         self._refresh_learning_tables()
         self._refresh_validation_view()
+        self._refresh_ai_answer_view()
 
     def _refresh_tables(self) -> None:
         proj = self.project
@@ -2153,7 +2689,7 @@ class PacketLabMainWindow(QMainWindow):
 
     def _on_canvas_device_double_clicked(self, hostname: str) -> None:
         self._on_device_selected(hostname, center=False)
-        self.nav_list.setCurrentRow(3)
+        self.nav_list.setCurrentRow(PAGE_CONFIG)
 
     def _on_device_selected(self, hostname: str, *, center: bool = False) -> None:
         if not self.project:
@@ -2381,9 +2917,15 @@ class PacketLabMainWindow(QMainWindow):
         self.upload_files_list.clear()
         self.sidebar_files_list.clear()
         for fp in self.uploaded_files:
-            name = Path(fp).name
-            self.upload_files_list.addItem(f"{name}  ({fp})")
-            self.sidebar_files_list.addItem(name)
+            p = Path(fp)
+            name = p.name
+            if p.suffix.lower() == ".pdf":
+                pdf_icon = make_icon("file_pdf", "#EF4444", 15)
+                self.upload_files_list.addItem(QListWidgetItem(pdf_icon, f"{name}  ({fp})"))
+                self.sidebar_files_list.addItem(QListWidgetItem(pdf_icon, name))
+            else:
+                self.upload_files_list.addItem(f"{name}  ({fp})")
+                self.sidebar_files_list.addItem(name)
         self.lbl_files_count.setText(str(len(self.uploaded_files)))
 
     def _load_sample_exercise(self, sample_key: str) -> None:
@@ -2543,12 +3085,27 @@ class PacketLabMainWindow(QMainWindow):
         if p_idx >= 0:
             self.set_provider_combo.setCurrentIndex(p_idx)
         self.set_ai_model.setText(self.pipeline.db.get_setting("ai_model", "") or "")
-        self.set_ollama_url.setText(self.pipeline.db.get_setting("ollama_url", "http://127.0.0.1:11434"))
+        th_idx = self.set_thinking_combo.findData(
+            self.pipeline.db.get_setting("gemini_thinking_level", "high")
+        )
+        if th_idx >= 0:
+            self.set_thinking_combo.setCurrentIndex(th_idx)
+        self.set_openrouter_url.setText(
+            self.pipeline.db.get_setting("openrouter_url", DEFAULT_BASE_URLS["openrouter"])
+        )
+        self.set_ollama_url.setText(
+            self.pipeline.db.get_setting("ollama_url", DEFAULT_BASE_URLS["ollama"])
+        )
         for pid, le in self.key_edits.items():
             masked = self.pipeline.credentials.masked_key(pid)
+            src = self.pipeline.credentials.key_source(pid)
             le.clear()
             if masked:
-                le.setPlaceholderText(f"Saved in Windows Credential Manager ({masked}) — type to replace")
+                origin = "ENV" if src == "env" else "Windows Credential Manager"
+                le.setPlaceholderText(f"Saved in {origin} ({masked}) — type to replace")
+            else:
+                le.setPlaceholderText("Stored securely in Windows Credential Manager")
+        self._update_quick_key_badge()
 
     def _browse_pt_dir(self) -> None:
         chosen = QFileDialog.getExistingDirectory(self, "Select Cisco Packet Tracer Install Folder")
@@ -2583,7 +3140,12 @@ class PacketLabMainWindow(QMainWindow):
         provider = self.pipeline.ai_registry.create(
             pid,
             model=self.set_ai_model.text().strip() or None,
-            base_url=self.set_ollama_url.text().strip() if pid == "ollama" else None,
+            base_url=(
+                self.set_ollama_url.text().strip()
+                if pid == "ollama"
+                else (self.set_openrouter_url.text().strip() if pid == "openrouter" else None)
+            ),
+            thinking_level=self.set_thinking_combo.currentData() if pid == "gemini" else None,
         )
         if provider is None:
             return
@@ -2605,6 +3167,13 @@ class PacketLabMainWindow(QMainWindow):
         self.pipeline.db.set_setting("language", lang)
         self.pipeline.db.set_setting("ai_provider", prov)
         self.pipeline.db.set_setting("ai_model", self.set_ai_model.text().strip())
+        if prov and self.set_ai_model.text().strip():
+            self.pipeline.db.set_setting(f"ai_model_{prov}", self.set_ai_model.text().strip())
+        self.pipeline.db.set_setting(
+            "gemini_thinking_level",
+            str(self.set_thinking_combo.currentData() or "high"),
+        )
+        self.pipeline.db.set_setting("openrouter_url", self.set_openrouter_url.text().strip())
         self.pipeline.db.set_setting("ollama_url", self.set_ollama_url.text().strip())
         self.pipeline.db.set_setting("pt_install_dir", self.set_pt_dir.text().strip())
 
@@ -2627,9 +3196,9 @@ class PacketLabMainWindow(QMainWindow):
         if 0 <= idx < self.pages.count():
             self.pages.setCurrentIndex(idx)
             self._update_nav_icons(idx)
-            if idx == 0 and self._dashboard_dirty:
+            if idx == PAGE_DASHBOARD and self._dashboard_dirty:
                 self.refresh_dashboard(async_probe=True)
-            elif idx == 6 and self._history_dirty:
+            elif idx == PAGE_HISTORY and self._history_dirty:
                 self.refresh_history(force_reload=True)
 
     def _on_mode_changed(self) -> None:
@@ -2673,6 +3242,7 @@ class PacketLabMainWindow(QMainWindow):
             self.theme_btn.setText(
                 self.translator.t("theme_light") if is_dark else self.translator.t("theme_dark")
             )
+            self._refresh_ai_answer_view()
         finally:
             self.setUpdatesEnabled(True)
 
@@ -2721,7 +3291,11 @@ class PacketLabMainWindow(QMainWindow):
         self.lbl_drop_hint.setText(t("upload_drop_hint"))
         self.btn_add_files.setText(_esc_amp(t("upload_add_files")))
         self.btn_clear_files.setText(_esc_amp(t("upload_clear_files")))
+        self.btn_quick_api_key.setText(_esc_amp(t("btn_api_key")))
         self.btn_run_all.setText(_esc_amp(t("btn_run_all")))
+        self.lbl_answer_title.setText(t("ai_answer_title"))
+        self.lbl_answer_sub.setText(t("ai_answer_sub"))
+        self._update_quick_key_badge()
         self.prompt_edit.setPlaceholderText(t("prompt_placeholder"))
         self.theme_btn.setText(
             _esc_amp(t("theme_light") if self.current_theme == "dark" else t("theme_dark"))

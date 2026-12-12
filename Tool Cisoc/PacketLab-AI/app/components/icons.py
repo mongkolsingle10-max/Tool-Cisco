@@ -216,6 +216,40 @@ def make_icon(name: str, color: str = "#CBD5E1", size: int = 18) -> QIcon:
         p.drawLine(QPointF(6.5, 6.5), QPointF(17.5, 17.5))
         p.drawLine(QPointF(17.5, 6.5), QPointF(6.5, 17.5))
 
+    elif name == "key":
+        p.drawEllipse(QPointF(8.2, 15.8), 4.2, 4.2)
+        p.drawLine(QPointF(11.3, 12.7), QPointF(20, 4))
+        p.drawLine(QPointF(17.5, 6.5), QPointF(20.2, 9.2))
+        p.drawLine(QPointF(15, 9), QPointF(17.4, 11.4))
+
+    elif name == "eye":
+        path = QPainterPath()
+        path.moveTo(2.5, 12)
+        path.quadTo(12, 4.5, 21.5, 12)
+        path.quadTo(12, 19.5, 2.5, 12)
+        p.drawPath(path)
+        p.drawEllipse(QPointF(12, 12), 2.7, 2.7)
+
+    elif name == "answer":
+        p.drawRoundedRect(QRectF(4, 3, 16, 18), 2.5, 2.5)
+        p.drawLine(QPointF(8, 8.5), QPointF(16, 8.5))
+        p.drawLine(QPointF(8, 12.5), QPointF(16, 12.5))
+        p.drawLine(QPointF(8, 16.5), QPointF(13, 16.5))
+
+    elif name == "file_pdf":
+        path = QPainterPath()
+        path.moveTo(6, 3)
+        path.lineTo(14.5, 3)
+        path.lineTo(19, 7.5)
+        path.lineTo(19, 21)
+        path.lineTo(6, 21)
+        path.closeSubpath()
+        p.drawPath(path)
+        p.drawLine(QPointF(14.5, 3), QPointF(14.5, 7.5))
+        p.drawLine(QPointF(14.5, 7.5), QPointF(19, 7.5))
+        p.drawLine(QPointF(9, 13), QPointF(16, 13))
+        p.drawLine(QPointF(9, 16.5), QPointF(14, 16.5))
+
     else:
         p.drawEllipse(QPointF(12, 12), 6, 6)
 

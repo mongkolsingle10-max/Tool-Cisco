@@ -1,20 +1,34 @@
-"""Secure API key storage backed by the Windows Credential Manager (via keyring)."""
+"""Secure API key storage backed by Windows Credential Manager (keyring) with optional env fallback."""
 
 from __future__ import annotations
 
 import logging
+import os
 from typing import Final
 
 logger = logging.getLogger(__name__)
 
 SERVICE_NAME: Final[str] = "PacketLabAI"
 
+PROVIDER_ENV_VARS: Final[dict[str, tuple[str, ...]]] = {
+    "openai": ("OPENAI_API_KEY",),
+    "claude": ("ANTHROPIC_API_KEY", "CLAUDE_API_KEY"),
+    "gemini": ("GEMINI_API_KEY", "GOOGLE_API_KEY"),
+    "openrouter": ("OPENROUTER_API_KEY",),
+}
+
 
 class CredentialStore:
     """Stores AI provider API keys securely in the OS credential vault."""
 
-    def __init__(self, service_name: str = SERVICE_NAME) -> None:
+    def __init__(
+        self,
+        service_name: str = SERVICE_NAME,
+        *,
+        allow_env_fallback: bool = True,
+    ) -> None:
         self.service_name = service_name
+        self.allow_env_fallback = allow_env_fallback
         self._memory_fallback: dict[str, str] = {}
 
     def _keyring(self):
@@ -25,6 +39,15 @@ class CredentialStore:
         except Exception as exc:
             logger.warning("keyring unavailable, using session-only memory store: %s", exc)
             return None
+
+    def _env_key(self, provider: str) -> str | None:
+        if not self.allow_env_fallback:
+            return None
+        for env_name in PROVIDER_ENV_VARS.get(provider.lower().strip(), ()):
+            val = (os.environ.get(env_name) or "").strip()
+            if val:
+                return val
+        return None
 
     def set_api_key(self, provider: str, api_key: str) -> bool:
         key_name = f"api_key_{provider.lower().strip()}"
@@ -43,7 +66,8 @@ class CredentialStore:
         return True
 
     def get_api_key(self, provider: str) -> str | None:
-        key_name = f"api_key_{provider.lower().strip()}"
+        pid = provider.lower().strip()
+        key_name = f"api_key_{pid}"
         if key_name in self._memory_fallback:
             return self._memory_fallback[key_name]
         kr = self._keyring()
@@ -54,7 +78,24 @@ class CredentialStore:
                     return val
             except Exception as exc:
                 logger.warning("OS credential store read failed: %s", exc)
-        return None
+        return self._env_key(pid)
+
+    def key_source(self, provider: str) -> str:
+        """Return where the active API key comes from: 'memory', 'keyring', 'env', or 'none'."""
+        pid = provider.lower().strip()
+        key_name = f"api_key_{pid}"
+        if key_name in self._memory_fallback:
+            return "memory"
+        kr = self._keyring()
+        if kr is not None:
+            try:
+                if kr.get_password(self.service_name, key_name):
+                    return "keyring"
+            except Exception:
+                pass
+        if self._env_key(pid):
+            return "env"
+        return "none"
 
     def delete_api_key(self, provider: str) -> bool:
         key_name = f"api_key_{provider.lower().strip()}"

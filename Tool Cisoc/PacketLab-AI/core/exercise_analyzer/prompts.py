@@ -1,9 +1,11 @@
-"""System and user prompt builders for structured Cisco exercise extraction."""
+"""System and user prompt builders for structured Cisco exercise extraction & AI answers."""
 
 from __future__ import annotations
 
 SYSTEM_PROMPT = """You are a Cisco CCNP Enterprise Network Engineer and Packet Tracer architect.
-Your job is to extract the EXACT technical specification of a Cisco Packet Tracer networking exercise into strict JSON.
+Your job is to:
+1. Extract the EXACT technical specification of a Cisco Packet Tracer networking exercise (including PDFs, addressing tables, and topology diagrams) into strict JSON so PacketLab AI can compile a genuine native `.pkt` file.
+2. Provide a complete, clear human-readable engineering answer (`solution_answer`) in BOTH English and Khmer (ភាសាខ្មែរ), including direct answers to every theory, subnetting/VLSM, calculation, or troubleshooting question in the exercise.
 
 CRITICAL INTEGRITY RULES:
 1. PRESERVE EVERY ORIGINAL REQUIREMENT verbatim: NEVER silently alter IP addresses, subnet masks, prefix lengths, VLAN IDs, VLAN names, hostnames, interface names, OSPF areas, EIGRP ASNs, ACL numbers, or passwords stated in the exercise.
@@ -72,14 +74,27 @@ CRITICAL INTEGRITY RULES:
   ],
   "analysis_issues": [
     {"severity": "warning|error|info", "category": "missing_info|conflict|topology", "field_path": "PC1.default_gateway", "message_en": "...", "message_km": "...", "suggested_resolution": "..."}
-  ]
+  ],
+  "solution_answer": {
+    "summary_en": "Concise 2-4 sentence summary of the network solution and how all lab requirements are solved.",
+    "summary_km": "សេចក្តីសង្ខេបខ្លី 2-4 ប្រយោគអំពីដំណោះស្រាយបណ្តាញ និងការកំណត់សំខាន់ៗជាភាសាខ្មែរ។",
+    "explanation_markdown_en": "## Solution Overview\\nStep-by-step explanation of subnetting, VLANs, routing, and security configured in this lab.",
+    "explanation_markdown_km": "## ការពន្យល់ដំណោះស្រាយ\\nពន្យល់ជាជំហានៗអំពី Subnetting, VLAN, Routing និង Security ជាភាសាខ្មែរ។",
+    "qa_answers": [
+      {"question": "Any explicit question asked in the PDF/exercise (e.g., subnetting, reflection, troubleshooting)", "answer_en": "Clear English answer", "answer_km": "ចម្លើយច្បាស់លាស់ជាភាសាខ្មែរ"}
+    ],
+    "verification_commands": ["R1: show ip interface brief", "R1: show ip route", "PC1: ping 192.168.20.10"]
+  }
 }
 """
 
 
 def build_user_prompt(raw_text: str, language: str = "en") -> str:
     return (
-        f"Analyze the following Cisco Packet Tracer exercise thoroughly and produce the exact JSON specification.\n"
-        f"Preferred explanation language for issues: {language} (always include both message_en and message_km when possible).\n\n"
+        "Analyze the following Cisco Packet Tracer exercise thoroughly and produce the exact JSON specification "
+        "plus a complete `solution_answer` (both English and Khmer).\n"
+        f"Preferred primary explanation language: {language} (always include both English and Khmer fields).\n"
+        "If the PDF/exercise contains reflection questions, subnetting tables, or troubleshooting questions, "
+        "answer EVERY one inside `solution_answer.qa_answers`.\n\n"
         f"EXERCISE CONTENT:\n{raw_text}"
     )

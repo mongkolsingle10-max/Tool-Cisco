@@ -190,7 +190,7 @@ class DeterministicExerciseParser:
     def _extract_title(self, raw: str) -> str:
         for line in raw.splitlines():
             s = line.strip().lstrip("#").strip()
-            if not s or s.startswith("==="):
+            if not s or s.startswith(("===", "---", "[PDF ", "[Table ")):
                 continue
             m = re.match(r"^(?:title|lab|exercise|project)\s*[:\-]\s*(.+)$", s, re.I)
             if m:

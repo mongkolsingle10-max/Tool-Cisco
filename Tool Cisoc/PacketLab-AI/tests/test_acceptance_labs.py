@@ -103,9 +103,12 @@ def test_seven_acceptance_labs_end_to_end(
     assert container.root_tag == "PACKETTRACER5"
     root = ET.fromstring(container.xml)
 
-    # Version must be <= installed PT 9.0.0.0810 (never 9.0.1.0858)
+    # Version must be <= detected installed PT version (supports PT 8.2.x, 9.0.0, 9.0.1+)
     ver_parts = [int(x) for x in (root.findtext("VERSION") or "0.0.0.0").split(".")[:3]]
-    assert tuple(ver_parts) <= (9, 0, 0)
+    installed_parts = [
+        int(x) for x in (pipeline.pt_manager.pt_info.pkt_xml_version or "9.0.0.0").split(".")[:3]
+    ]
+    assert tuple(ver_parts) <= tuple(installed_parts)
 
     xml_devs = root.findall(".//NETWORK/DEVICES/DEVICE")
     xml_links = root.findall(".//NETWORK/LINKS/LINK")

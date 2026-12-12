@@ -27,10 +27,12 @@ def test_parse_txt_docx_pdf_png_and_pkt(tmp_path: Path) -> None:
     assert "G0/0.20" in docx_doc.raw_text
     assert "[Table 1]" in docx_doc.raw_text
 
-    # 3. PDF
+    # 3. PDF (tracks pdf_paths, page_count, and extracts text/tables)
     pdf_doc = parser.parse_inputs([SAMPLES / "sample_ospf_lab.pdf"])
     assert "OSPF" in pdf_doc.raw_text
     assert "10.1.1.1" in pdf_doc.raw_text
+    assert pdf_doc.page_count >= 1
+    assert len(pdf_doc.pdf_paths) == 1
 
     # 4. PNG OCR (Windows WinRT OCR or Tesseract)
     png_doc = parser.parse_inputs([SAMPLES / "sample_basic_lan_ocr.png"])

@@ -11,6 +11,7 @@ from typing import Callable, Sequence
 from core.config_engine import CiscoConfigEngine
 from core.document_parser import DocumentParser
 from core.exercise_analyzer import ExerciseAnalyzer
+from core.exercise_analyzer.analyzer import synthesize_project_answer
 from core.export_engine import ExportBundleResult, ProjectExporter
 from core.topology_engine import TopologyEngine
 from core.validation_engine import NetworkValidator
@@ -53,6 +54,8 @@ class PacketLabPipeline:
         provider_id: str = "offline",
         ai_model: str | None = None,
         ollama_url: str | None = None,
+        custom_base_url: str | None = None,
+        thinking_level: str | None = None,
         consent_granted: bool = False,
         project_name: str = "",
         progress: ProgressCallback | None = None,
@@ -63,10 +66,12 @@ class PacketLabPipeline:
 
         if progress:
             progress(35, f"Analyzing exercise requirements via '{provider_id}'...")
+        resolved_url = ollama_url if provider_id == "ollama" else (custom_base_url if provider_id == "openrouter" else None)
         provider = self.ai_registry.create(
             provider_id=provider_id,
             model=ai_model,
-            base_url=ollama_url if provider_id == "ollama" else None,
+            base_url=resolved_url,
+            thinking_level=thinking_level if provider_id == "gemini" else None,
         )
         project = self.analyzer.analyze(
             doc,
@@ -115,6 +120,7 @@ class PacketLabPipeline:
         if progress:
             progress(40, f"Generating device-specific Cisco IOS configurations ({project.mode.value})...")
         self.config_engine.generate_all(project)
+        synthesize_project_answer(project)
         self.db.save_project(project)
         self.db.add_log(
             f"Generated configurations for {len(project.device_configs)} devices ({project.mode.value}).",

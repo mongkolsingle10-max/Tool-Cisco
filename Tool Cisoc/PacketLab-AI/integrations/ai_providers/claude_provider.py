@@ -13,6 +13,7 @@ from integrations.ai_providers.base import (
     ProviderConfig,
     encode_image_base64,
     extract_json_object,
+    format_http_error,
 )
 
 
@@ -32,6 +33,7 @@ class ClaudeProvider(AIProvider):
         user_prompt: str,
         image_paths: list[str] | None = None,
         *,
+        pdf_paths: list[str] | None = None,
         consent_granted: bool = False,
     ) -> dict[str, Any]:
         self.ensure_consent(consent_granted)
@@ -56,7 +58,7 @@ class ClaudeProvider(AIProvider):
         content.append({"type": "text", "text": user_prompt})
 
         payload = {
-            "model": self.config.model or "claude-3-5-sonnet-latest",
+            "model": self.config.model or "claude-sonnet-4-20250514",
             "max_tokens": 8192,
             "temperature": 0.1,
             "system": system_prompt,
@@ -70,8 +72,11 @@ class ClaudeProvider(AIProvider):
         try:
             with httpx.Client(timeout=self.config.timeout_seconds) as client:
                 resp = client.post(f"{self.base_url}/messages", headers=headers, json=payload)
-                resp.raise_for_status()
+                if resp.status_code >= 400:
+                    raise AIProviderError(format_http_error(resp, self.display_name))
                 data = resp.json()
+        except AIProviderError:
+            raise
         except httpx.HTTPError as exc:
             raise AIProviderError(f"Claude request failed: {exc}") from exc
 
@@ -93,6 +98,6 @@ class ClaudeProvider(AIProvider):
                 )
                 if resp.status_code == 200:
                     return True, "Connected to Anthropic Claude API successfully."
-                return False, f"Claude HTTP {resp.status_code}: {resp.text[:160]}"
+                return False, format_http_error(resp, self.display_name)
         except Exception as exc:
             return False, f"Claude connection failed: {exc}"

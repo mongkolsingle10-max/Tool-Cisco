@@ -415,10 +415,24 @@ QPushButton#HeroSecondaryBtn:pressed {{
     color: #FFFFFF;
 }}
 
-QFrame#Card, QFrame#KpiCard, QFrame#StatusCard, QFrame#ToolbarCard {{
+QFrame#Card, QFrame#KpiCard, QFrame#StatusCard, QFrame#ToolbarCard, QFrame#PktResultCard {{
     background-color: {p["bg_card"]};
     border: 1px solid {p["border"]};
     border-radius: 12px;
+}}
+
+QFrame#PktResultCard {{
+    border-left: 4px solid #10B981;
+}}
+
+QTextBrowser#AnswerViewer {{
+    background-color: {p["bg_card"]};
+    color: {p["text_primary"]};
+    border: 1px solid {p["border"]};
+    border-radius: 12px;
+    padding: 14px 18px;
+    selection-background-color: {p["accent"]};
+    selection-color: #FFFFFF;
 }}
 
 QFrame#ToolbarCard QPushButton {{

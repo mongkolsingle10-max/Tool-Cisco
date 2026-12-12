@@ -259,8 +259,16 @@ class LearningStep(BaseModel):
     category: str = "basic"
 
 
+class QuestionAnswer(BaseModel):
+    question: str
+    answer_en: str
+    answer_km: str = ""
+
+
 class ExerciseDocument(BaseModel):
     source_paths: list[str] = Field(default_factory=list)
+    pdf_paths: list[str] = Field(default_factory=list)
+    page_count: int = 0
     raw_text: str = ""
     extracted_images: list[str] = Field(default_factory=list)
     ocr_text: str = ""
@@ -289,6 +297,12 @@ class ExerciseProject(BaseModel):
     canvas_notes: list[dict[str, Any]] = Field(default_factory=list)
     device_configs: dict[str, list[str]] = Field(default_factory=dict)
     learning_steps: list[LearningStep] = Field(default_factory=list)
+    ai_answer_summary_en: str = ""
+    ai_answer_summary_km: str = ""
+    ai_answer_markdown_en: str = ""
+    ai_answer_markdown_km: str = ""
+    qa_answers: list[QuestionAnswer] = Field(default_factory=list)
+    verification_commands: list[str] = Field(default_factory=list)
     validation_report: ValidationReport | None = None
     export_paths: dict[str, str] = Field(default_factory=dict)
     ai_provider_used: str = "offline_deterministic"

@@ -60,9 +60,11 @@ class DocumentParser:
             ext = path.suffix.lower()
             try:
                 if ext == ".pdf":
-                    t, o, imgs, warns, eng = self._parse_pdf(path)
+                    t, o, imgs, warns, eng, page_cnt = self._parse_pdf(path)
+                    doc.pdf_paths.append(str(path.resolve()))
+                    doc.page_count += page_cnt
                     if t:
-                        text_chunks.append(f"=== PDF: {path.name} ===\n{t}")
+                        text_chunks.append(f"=== PDF: {path.name} ({page_cnt} page(s)) ===\n{t}")
                     if o:
                         ocr_chunks.append(f"=== PDF OCR: {path.name} ===\n{o}")
                     doc.extracted_images.extend(imgs)
@@ -109,7 +111,7 @@ class DocumentParser:
 
     def _parse_pdf(
         self, path: Path
-    ) -> tuple[str, str, list[str], list[str], str | None]:
+    ) -> tuple[str, str, list[str], list[str], str | None, int]:
         import pymupdf
 
         texts: list[str] = []
@@ -117,15 +119,43 @@ class DocumentParser:
         extracted_images: list[str] = []
         warnings: list[str] = []
         ocr_engine: str | None = None
+        rendered_pages = 0
 
         with pymupdf.open(str(path)) as pdf:
+            page_count = len(pdf)
             for page_idx, page in enumerate(pdf):
                 page_text = (page.get_text("text") or "").strip()
+                page_blocks: list[str] = []
                 if page_text:
-                    texts.append(f"--- Page {page_idx + 1} ---\n{page_text}")
+                    page_blocks.append(page_text)
+
+                # Extract structured addressing/VLAN tables cleanly when present
+                try:
+                    table_finder = page.find_tables()
+                    tables = getattr(table_finder, "tables", None) or []
+                    for t_idx, tbl in enumerate(tables, start=1):
+                        raw_rows = tbl.extract() or []
+                        formatted_rows: list[str] = []
+                        for row in raw_rows:
+                            cells = [
+                                (str(c).strip().replace("\n", " / ") if c is not None else "")
+                                for c in row
+                            ]
+                            if any(cells):
+                                formatted_rows.append(" | ".join(cells))
+                        if formatted_rows:
+                            page_blocks.append(
+                                f"[PDF Page {page_idx + 1} Table {t_idx}]\n" + "\n".join(formatted_rows)
+                            )
+                except Exception:
+                    pass
+
+                if page_blocks:
+                    texts.append(f"--- Page {page_idx + 1} ---\n" + "\n\n".join(page_blocks))
 
                 # Extract embedded diagrams/topology images
-                for img_idx, img_info in enumerate(page.get_images(full=True)):
+                page_imgs = page.get_images(full=True)
+                for img_idx, img_info in enumerate(page_imgs):
                     try:
                         xref = img_info[0]
                         base = pdf.extract_image(xref)
@@ -136,23 +166,35 @@ class DocumentParser:
                     except Exception as exc:
                         warnings.append(f"Could not extract image on PDF page {page_idx + 1}: {exc}")
 
-                # If page has very little selectable text, render it and run OCR (scanned PDF)
-                if len(page_text) < 40:
+                # Render page image if scanned (<40 chars) OR contains vector topology diagrams
+                is_scanned = len(page_text) < 40
+                has_vector_diagram = False
+                if not is_scanned and not page_imgs and rendered_pages < 6:
                     try:
-                        pix = page.get_pixmap(dpi=200)
-                        render_path = self.scratch_dir / f"{path.stem}_p{page_idx + 1}_scan.png"
+                        has_vector_diagram = len(page.get_drawings()) > 15
+                    except Exception:
+                        has_vector_diagram = False
+
+                if is_scanned or (has_vector_diagram and rendered_pages < 6):
+                    try:
+                        dpi = 200 if is_scanned else 150
+                        pix = page.get_pixmap(dpi=dpi)
+                        suffix = "scan" if is_scanned else "diagram"
+                        render_path = self.scratch_dir / f"{path.stem}_p{page_idx + 1}_{suffix}.png"
                         pix.save(str(render_path))
                         extracted_images.append(str(render_path))
-                        res = self.ocr.extract_text(render_path)
-                        if res.engine != "none":
-                            ocr_engine = res.engine
-                        if res.text:
-                            ocr_texts.append(f"--- Page {page_idx + 1} (OCR) ---\n{res.text}")
-                        warnings.extend(res.warnings)
+                        rendered_pages += 1
+                        if is_scanned:
+                            res = self.ocr.extract_text(render_path)
+                            if res.engine != "none":
+                                ocr_engine = res.engine
+                            if res.text:
+                                ocr_texts.append(f"--- Page {page_idx + 1} (OCR) ---\n{res.text}")
+                            warnings.extend(res.warnings)
                     except Exception as exc:
-                        warnings.append(f"Scanned PDF OCR failed on page {page_idx + 1}: {exc}")
+                        warnings.append(f"PDF page render/OCR failed on page {page_idx + 1}: {exc}")
 
-        return "\n\n".join(texts), "\n\n".join(ocr_texts), extracted_images, warnings, ocr_engine
+        return "\n\n".join(texts), "\n\n".join(ocr_texts), extracted_images, warnings, ocr_engine, page_count
 
     def _parse_docx(self, path: Path) -> tuple[str, list[str], list[str]]:
         from docx import Document

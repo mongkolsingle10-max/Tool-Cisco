@@ -39,6 +39,35 @@ def encode_image_base64(path: str | Path) -> tuple[str, str]:
     return mime, data
 
 
+def format_http_error(resp: Any, provider_name: str) -> str:
+    """Extract a concise, human-readable error message from an HTTP error response."""
+    status = getattr(resp, "status_code", "?")
+    detail = ""
+    try:
+        body = resp.json()
+        if isinstance(body, dict):
+            err = body.get("error")
+            if isinstance(err, dict):
+                detail = str(err.get("message") or err.get("status") or "")
+            elif isinstance(err, str):
+                detail = err
+            elif body.get("message"):
+                detail = str(body.get("message"))
+    except Exception:
+        pass
+    if not detail:
+        try:
+            detail = (resp.text or "").strip()[:220]
+        except Exception:
+            detail = ""
+    if status in (401, 403):
+        hint = "Check that your API key is valid and active."
+        return f"{provider_name} authentication failed (HTTP {status}): {detail or hint}"
+    if status == 429:
+        return f"{provider_name} rate limit or quota exceeded (HTTP 429): {detail}"
+    return f"{provider_name} HTTP {status}: {detail or 'Request failed'}"
+
+
 def extract_json_object(text: str) -> dict[str, Any]:
     """Robustly extract a JSON object from an LLM response (handles markdown code fences)."""
     raw = text.strip()
@@ -83,6 +112,7 @@ class AIProvider(ABC):
         user_prompt: str,
         image_paths: list[str] | None = None,
         *,
+        pdf_paths: list[str] | None = None,
         consent_granted: bool = False,
     ) -> dict[str, Any]:
         """Execute a structured JSON analysis request."""
