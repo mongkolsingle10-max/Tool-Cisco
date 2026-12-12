@@ -1,0 +1,35 @@
+# PacketLab AI - Core Dependencies
+# Verified compatible with Python 3.14+ on Windows
+
+# Desktop UI
+PySide6>=6.8.0
+
+# Native Cisco Packet Tracer (.pkt) Codec & Builder (GPL-3.0-or-later)
+packet-tracer-pkt-format>=0.4.1
+
+# Data Validation & Graph Analysis
+pydantic>=2.0.0
+networkx>=3.3
+
+# Document & Image Processing
+PyMuPDF>=1.25.0
+python-docx>=1.1.0
+Pillow>=11.0.0
+pytesseract>=0.3.13
+
+# AI Provider HTTP Client (OpenAI, Anthropic Claude, Google Gemini, Ollama)
+httpx>=0.28.0
+
+# Secure OS Credential Storage (Windows Credential Manager)
+keyring>=25.0.0
+
+# Export Engines (Excel, PDF)
+openpyxl>=3.1.5
+reportlab>=4.2.0
+
+# Windows Accessibility / Desktop Automation Fallback
+pywinauto>=0.6.9
+
+# Testing & Packaging
+pytest>=8.3.0
+pyinstaller>=6.11.0

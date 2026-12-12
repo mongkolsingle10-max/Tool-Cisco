@@ -1,0 +1,146 @@
+"""English and Khmer (ភាសាខ្មែរ) UI translation tables for PacketLab AI."""
+
+from __future__ import annotations
+
+TRANSLATIONS: dict[str, dict[str, str]] = {
+    "en": {
+        "app_title": "PacketLab AI — Cisco Packet Tracer Engineering Workstation",
+        "nav_dashboard": "Dashboard",
+        "nav_new_exercise": "New Exercise",
+        "nav_topology": "Network Topology",
+        "nav_config": "Device Configuration",
+        "nav_ip_table": "IP Address Table",
+        "nav_validation": "Network Validation",
+        "nav_history": "Project History",
+        "nav_settings": "Settings",
+        "btn_analyze": "Analyze",
+        "btn_build": "Build",
+        "btn_configure": "Configure",
+        "btn_validate": "Validate",
+        "btn_save_pkt": "Save .pkt",
+        "btn_export_pkt": "Export",
+        "btn_open_pt": "Open in PT",
+        "btn_run_all": "Run Full Pipeline (Analyze → Build → Configure → Validate → Export .pkt)",
+        "mode_auto_solve": "Auto Solve",
+        "mode_practice": "Practice Mode",
+        "mode_step_by_step": "Step-by-Step",
+        "sidebar_workspace": "WORKSPACE",
+        "sidebar_files": "EXERCISE FILES",
+        "sidebar_devices": "NETWORK DEVICES",
+        "right_analysis": "AI Analysis",
+        "right_properties": "Properties",
+        "bottom_cli": "Cisco CLI",
+        "bottom_logs": "Progress & Logs",
+        "bottom_learning": "Step-by-Step Guide",
+        "dash_welcome": "PacketLab AI Engineering Workstation",
+        "dash_subtitle": "Convert Cisco Packet Tracer exercises into verified native .pkt files with topology, IOS configs, and bilingual study guides.",
+        "dash_cta_new": "New Exercise",
+        "dash_cta_topology": "Open Topology",
+        "dash_kpi_projects": "Total Projects",
+        "dash_kpi_validated": "Validated Labs",
+        "dash_kpi_pkts": "Exported .pkt Files",
+        "dash_kpi_devices": "Devices Generated",
+        "dash_templates": "Built-in CCNA / CCNP Sample Labs",
+        "dash_templates_sub": "Click any lab template to load instructions immediately and test the full workflow.",
+        "dash_pt_env": "Cisco Packet Tracer Environment & Adapters",
+        "upload_title": "Upload Cisco Networking Exercise",
+        "upload_hint": "Supported: PDF, DOCX, PNG/JPG screenshots (with OCR), TXT, existing .pkt topologies, or natural language prompt.",
+        "upload_drop_hint": "Drag & drop exercise files anywhere on this window, or browse from your computer.",
+        "upload_add_files": "Add Exercise Files...",
+        "upload_clear_files": "Clear Files",
+        "prompt_placeholder": "Paste Cisco Packet Tracer exercise instructions, addressing tables, VLAN/routing requirements, or natural language description here...",
+        "consent_title": "Cloud AI Upload Consent Required",
+        "consent_body": "You selected cloud AI provider '{provider}'. Sending uploaded exercise files or prompts transmits their contents to an external API.\n\nDo you explicitly consent to send this exercise to {provider}?",
+        "val_static_box": "Static Configuration Validation",
+        "val_pkt_box": "Native PKT Container Audit",
+        "val_sim_box": "Live Packet Tracer Simulator",
+        "settings_appearance": "Appearance & Language",
+        "settings_pt": "Cisco Packet Tracer Integration",
+        "settings_ai": "AI Providers & Windows Credential Manager",
+        "theme_light": "Light",
+        "theme_dark": "Dark",
+        "toggle_inspector": "Inspector",
+        "toggle_console": "Console",
+        "status_ready": "Ready",
+    },
+    "km": {
+        "app_title": "PacketLab AI — ស្ថានីយវិស្វកម្ម Cisco Packet Tracer",
+        "nav_dashboard": "ផ្ទាំងគ្រប់គ្រង",
+        "nav_new_exercise": "លំហាត់ថ្មី",
+        "nav_topology": "តូប៉ូឡូជីបណ្តាញ",
+        "nav_config": "ការកំណត់ឧបករណ៍",
+        "nav_ip_table": "តារាងអាសយដ្ឋាន IP",
+        "nav_validation": "ផ្ទៀងផ្ទាត់បណ្តាញ",
+        "nav_history": "ប្រវត្តិគម្រោង",
+        "nav_settings": "ការកំណត់",
+        "btn_analyze": "វិភាគ",
+        "btn_build": "បង្កើត",
+        "btn_configure": "កំណត់ IOS",
+        "btn_validate": "ផ្ទៀងផ្ទាត់",
+        "btn_save_pkt": "រក្សាទុក .pkt",
+        "btn_export_pkt": "នាំចេញ",
+        "btn_open_pt": "បើកក្នុង PT",
+        "btn_run_all": "ដំណើរការទាំងស្រុង (វិភាគ → បង្កើត → កំណត់ → ផ្ទៀងផ្ទាត់ → នាំចេញ .pkt)",
+        "mode_auto_solve": "ដោះស្រាយស្វ័យប្រវត្តិ",
+        "mode_practice": "របៀបអនុវត្ត",
+        "mode_step_by_step": "រៀនជាជំហានៗ",
+        "sidebar_workspace": "ផ្ទាំងការងារ",
+        "sidebar_files": "ឯកសារលំហាត់",
+        "sidebar_devices": "ឧបករណ៍បណ្តាញ",
+        "right_analysis": "វិភាគ AI",
+        "right_properties": "ឧបករណ៍",
+        "bottom_cli": "កូដ Cisco CLI",
+        "bottom_logs": "វឌ្ឍនភាព និងកំណត់ហេតុ",
+        "bottom_learning": "មគ្គុទ្ទេសក៍ជាជំហានៗ",
+        "dash_welcome": "ស្ថានីយវិស្វកម្ម PacketLab AI",
+        "dash_subtitle": "បម្លែងលំហាត់បណ្តាញ Cisco ទៅជាឯកសារ Cisco Packet Tracer (.pkt) ពិតប្រាកដ ព្រមទាំងតូប៉ូឡូជី និងកំណត់ IOS ដោយស្វ័យប្រវត្តិ។",
+        "dash_cta_new": "បង្កើតលំហាត់ថ្មី",
+        "dash_cta_topology": "បើកតូប៉ូឡូជី",
+        "dash_kpi_projects": "គម្រោងសរុប",
+        "dash_kpi_validated": "លំហាត់បានផ្ទៀងផ្ទាត់",
+        "dash_kpi_pkts": "ឯកសារ .pkt ដែលបាននាំចេញ",
+        "dash_kpi_devices": "ឧបករណ៍សរុប",
+        "dash_templates": "លំហាត់គំរូ CCNA / CCNP ដែលមានស្រាប់",
+        "dash_templates_sub": "ចុចលើលំហាត់គំរូណាមួយ ដើម្បីផ្ទុកសេចក្តីណែនាំភ្លាមៗ និងសាកល្បងដំណើរការ។",
+        "dash_pt_env": "បរិស្ថាន Cisco Packet Tracer និងអាដាប់ទ័រ",
+        "upload_title": "បញ្ចូលលំហាត់បណ្តាញ Cisco",
+        "upload_hint": "គាំទ្រឯកសារ៖ PDF, DOCX, រូបភាព PNG/JPG (មាន OCR), TXT, ឯកសារ .pkt ដែលមានស្រាប់ ឬអត្ថបទពណ៌នា។",
+        "upload_drop_hint": "អូស និងទម្លាក់ឯកសារលំហាត់ចូលក្នុងផ្ទាំងនេះ ឬជ្រើសរើសពីកុំព្យូទ័ររបស់អ្នក។",
+        "upload_add_files": "ជ្រើសរើសឯកសារលំហាត់...",
+        "upload_clear_files": "សម្អាតឯកសារ",
+        "prompt_placeholder": "បញ្ចូលសេចក្តីណែនាំលំហាត់ Cisco, តារាង IP, តម្រូវការ VLAN / Routing នៅទីនេះ...",
+        "consent_title": "តម្រូវការការយល់ព្រមផ្ញើទៅ Cloud AI",
+        "consent_body": "អ្នកបានជ្រើសរើសសេវា Cloud AI '{provider}'។ ការវិភាគនឹងផ្ញើខ្លឹមសារលំហាត់ទៅកាន់ API ខាងក្រៅ។\n\nតើអ្នកយល់ព្រមផ្ញើលំហាត់នេះទៅ {provider} ដែរឬទេ?",
+        "val_static_box": "ការផ្ទៀងផ្ទាត់ស្ទាទិក",
+        "val_pkt_box": "ការត្រួតពិនិត្យឯកសារ .pkt",
+        "val_sim_box": "កម្មវិធី Packet Tracer ផ្ទាល់",
+        "settings_appearance": "រូបរាង និងភាសា",
+        "settings_pt": "ការភ្ជាប់ Cisco Packet Tracer",
+        "settings_ai": "សេវា AI និង Windows Credential Manager",
+        "theme_light": "ភ្លឺ",
+        "theme_dark": "ងងឹត",
+        "toggle_inspector": "ព័ត៌មាន",
+        "toggle_console": "កុងសូល",
+        "status_ready": "រួចរាល់",
+    },
+}
+
+
+class Translator:
+    """Simple reactive translator supporting English ('en') and Khmer ('km')."""
+
+    def __init__(self, lang: str = "en") -> None:
+        self.lang = lang if lang in TRANSLATIONS else "en"
+
+    def set_language(self, lang: str) -> None:
+        self.lang = lang if lang in TRANSLATIONS else "en"
+
+    def t(self, key: str, **kwargs) -> str:
+        table = TRANSLATIONS.get(self.lang, TRANSLATIONS["en"])
+        val = table.get(key) or TRANSLATIONS["en"].get(key) or key
+        if kwargs:
+            try:
+                return val.format(**kwargs)
+            except Exception:
+                return val
+        return val

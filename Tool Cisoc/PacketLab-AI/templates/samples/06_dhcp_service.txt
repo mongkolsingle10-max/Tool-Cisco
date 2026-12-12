@@ -1,0 +1,30 @@
+Title: Cisco IOS DHCP Server with Exclusions and DNS
+Objectives:
+- Configure R1 as the DHCP server for LAN 192.168.50.0/24 excluding .1 through .10.
+- Configure PC1 and PC2 to receive IP addresses automatically via DHCP.
+- Configure DNS Server1 with A-record intranet.kh.local.
+
+Devices:
+- Routers: R1 (2911)
+- Switches: S1 (2960-24TT)
+- PCs: PC1, PC2
+- Servers: Server1
+
+Addressing Table:
+| Device | Interface | IP Address | Subnet Mask | Default Gateway |
+| R1 | G0/0 | 192.168.50.1 | 255.255.255.0 | N/A |
+| Server1 | NIC | 192.168.50.5 | 255.255.255.0 | 192.168.50.1 |
+| PC1 | NIC | DHCP | DHCP | DHCP |
+| PC2 | NIC | DHCP | DHCP | DHCP |
+
+Connections:
+- R1 G0/0 -- S1 G0/1
+- Server1 Fa0 -- S1 Fa0/1
+- PC1 Fa0 -- S1 Fa0/2
+- PC2 Fa0 -- S1 Fa0/3
+
+Services:
+- Excluded addresses 192.168.50.1 - 192.168.50.10
+- R1 DHCP pool OFFICE_LAN 192.168.50.0/24 default-router 192.168.50.1 dns-server 192.168.50.5
+- DNS record intranet.kh.local -> 192.168.50.5 and enable HTTP on Server1.
+- Ping from PC1 to 192.168.50.5.

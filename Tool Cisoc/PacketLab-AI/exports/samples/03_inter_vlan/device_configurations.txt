@@ -1,0 +1,75 @@
+========================================================================
+PacketLab AI — Device Configurations
+Project : Lab 03: Inter-VLAN Routing (Router-on-a-Stick)
+Mode    : step_by_step
+========================================================================
+
+### DEVICE: R1 (2911 / router) ###
+enable
+configure terminal
+hostname R1
+no ip domain-lookup
+interface GigabitEthernet0/0
+ no shutdown
+interface GigabitEthernet0/0.10
+ encapsulation dot1Q 10
+ ip address 192.168.10.1 255.255.255.0
+ no shutdown
+interface GigabitEthernet0/0.20
+ encapsulation dot1Q 20
+ ip address 192.168.20.1 255.255.255.0
+ no shutdown
+interface GigabitEthernet0/0.30
+ encapsulation dot1Q 30
+ ip address 192.168.30.1 255.255.255.0
+ no shutdown
+end
+copy running-config startup-config
+
+### DEVICE: S1 (2960-24TT / l2_switch) ###
+enable
+configure terminal
+hostname S1
+no ip domain-lookup
+vlan 10
+ name Admin
+vlan 20
+ name Faculty
+vlan 30
+ name Student
+interface FastEthernet0/1
+ switchport mode access
+ switchport access vlan 10
+ no shutdown
+interface FastEthernet0/2
+ switchport mode access
+ switchport access vlan 20
+ no shutdown
+interface FastEthernet0/3
+ switchport mode access
+ switchport access vlan 30
+ no shutdown
+interface GigabitEthernet0/1
+ switchport mode trunk
+ switchport trunk allowed vlan 10,20,30
+ no shutdown
+end
+copy running-config startup-config
+
+### DEVICE: PC1 (PC-PT / pc) ###
+! Non-IOS Device: PC1 (PC-PT)
+! IPv4 Address : 192.168.10.10
+! Subnet Mask  : 255.255.255.0
+! Default GW   : 192.168.10.1
+
+### DEVICE: PC2 (PC-PT / pc) ###
+! Non-IOS Device: PC2 (PC-PT)
+! IPv4 Address : 192.168.20.10
+! Subnet Mask  : 255.255.255.0
+! Default GW   : 192.168.20.1
+
+### DEVICE: PC3 (PC-PT / pc) ###
+! Non-IOS Device: PC3 (PC-PT)
+! IPv4 Address : 192.168.30.10
+! Subnet Mask  : 255.255.255.0
+! Default GW   : 192.168.30.1

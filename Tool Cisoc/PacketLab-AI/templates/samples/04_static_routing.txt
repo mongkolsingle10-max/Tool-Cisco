@@ -1,0 +1,32 @@
+Title: Dual-Site WAN Static and Default Routing
+Objectives:
+- Connect Branch1 (R1) and HQ (R2) over a Serial WAN link (10.0.0.0/30).
+- Configure static route on R2 to reach 192.168.10.0/24 and default route on R1 to HQ.
+- Verify end-to-end ping from PC1 to Server1.
+
+Devices:
+- Routers: R1 (2911), R2 (2911)
+- Switches: S1 (2960-24TT), S2 (2960-24TT)
+- PCs: PC1
+- Servers: Server1
+
+Addressing Table:
+| Device | Interface | IP Address | Subnet Mask | Default Gateway |
+| R1 | G0/0 | 192.168.10.1 | 255.255.255.0 | N/A |
+| R1 | S0/0/0 | 10.0.0.1 | 255.255.255.252 | N/A |
+| R2 | G0/0 | 192.168.20.1 | 255.255.255.0 | N/A |
+| R2 | S0/0/0 | 10.0.0.2 | 255.255.255.252 | N/A |
+| PC1 | NIC | 192.168.10.10 | 255.255.255.0 | 192.168.10.1 |
+| Server1 | NIC | 192.168.20.20 | 255.255.255.0 | 192.168.20.1 |
+
+Connections:
+- R1 S0/0/0 (DCE) -- R2 S0/0/0
+- R1 G0/0 -- S1 G0/1
+- R2 G0/0 -- S2 G0/1
+- PC1 Fa0 -- S1 Fa0/1
+- Server1 Fa0 -- S2 Fa0/1
+
+Routing:
+- Default route on R1 via 10.0.0.2
+- Static route on R2 to 192.168.10.0/24 via 10.0.0.1
+- Ping from PC1 to 192.168.20.20.

@@ -1,0 +1,53 @@
+========================================================================
+PacketLab AI — Device Configurations
+Project : Lab 06: Cisco IOS DHCP Server with Exclusions & DNS
+Mode    : auto_solve
+========================================================================
+
+### DEVICE: R1 (2911 / router) ###
+enable
+configure terminal
+hostname R1
+no ip domain-lookup
+ip dhcp excluded-address 192.168.50.1 192.168.50.10
+ip dhcp pool OFFICE_LAN
+ network 192.168.50.0 255.255.255.0
+ default-router 192.168.50.1
+ dns-server 192.168.50.5
+interface GigabitEthernet0/0
+ ip address 192.168.50.1 255.255.255.0
+ no shutdown
+end
+copy running-config startup-config
+
+### DEVICE: S1 (2960-24TT / l2_switch) ###
+enable
+configure terminal
+hostname S1
+no ip domain-lookup
+interface FastEthernet0/1
+ no shutdown
+interface FastEthernet0/2
+ no shutdown
+interface FastEthernet0/3
+ no shutdown
+interface GigabitEthernet0/1
+ no shutdown
+end
+copy running-config startup-config
+
+### DEVICE: PC1 (PC-PT / pc) ###
+! Non-IOS Device: PC1 (PC-PT)
+! IPv4 Configuration: DHCP Client Enabled
+
+### DEVICE: PC2 (PC-PT / pc) ###
+! Non-IOS Device: PC2 (PC-PT)
+! IPv4 Configuration: DHCP Client Enabled
+
+### DEVICE: Server1 (Server-PT / server) ###
+! Non-IOS Device: Server1 (Server-PT)
+! IPv4 Address : 192.168.50.5
+! Subnet Mask  : 255.255.255.0
+! Default GW   : 192.168.50.1
+! Enabled Server Services: HTTP, DNS
+!   DNS A-REC: intranet.kh.local -> 192.168.50.5

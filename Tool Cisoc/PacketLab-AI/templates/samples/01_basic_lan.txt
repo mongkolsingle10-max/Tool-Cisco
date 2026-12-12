@@ -1,0 +1,32 @@
+Title: Basic LAN Topology with SSH and Web/DNS Server
+Objectives:
+- Build a basic LAN with Cisco 2911 router R1, Catalyst 2960 switch S1, PC1, PC2, and Server1.
+- Configure IPv4 addressing, default gateways, SSHv2 remote management, and HTTP/DNS services.
+- Verify end-to-end connectivity between PC1, PC2, and Server1.
+
+Devices:
+- Routers: R1 (2911)
+- Switches: S1 (2960-24TT)
+- PCs: PC1, PC2
+- Servers: Server1
+
+Addressing Table:
+| Device | Interface | IP Address | Subnet Mask | Default Gateway |
+| R1 | GigabitEthernet0/0 | 192.168.10.1 | 255.255.255.0 | N/A |
+| S1 | Vlan1 | 192.168.10.2 | 255.255.255.0 | 192.168.10.1 |
+| PC1 | NIC | 192.168.10.10 | 255.255.255.0 | 192.168.10.1 |
+| PC2 | NIC | 192.168.10.11 | 255.255.255.0 | 192.168.10.1 |
+| Server1 | NIC | 192.168.10.20 | 255.255.255.0 | 192.168.10.1 |
+
+Topology Connections:
+- R1 G0/0 -- S1 G0/1
+- PC1 Fa0 -- S1 Fa0/1
+- PC2 Fa0 -- S1 Fa0/2
+- Server1 Fa0 -- S1 Fa0/3
+
+Configuration Requirements:
+- Configure enable secret cisco and console password cisco on R1 and S1.
+- Configure SSH username admin secret cisco123 with domain-name lab.local.
+- Enable service password-encryption.
+- Enable HTTP and DNS record www.packetlab.local -> 192.168.10.20 on Server1.
+- Ping from PC1 to 192.168.10.20 and PC1 to 192.168.10.11.

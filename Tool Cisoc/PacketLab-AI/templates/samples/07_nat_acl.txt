@@ -1,0 +1,36 @@
+Title: Enterprise PAT/NAT Overload and Extended ACL Security
+Objectives:
+- Configure PAT (NAT overload) on Edge router R1 translating internal 192.168.100.0/24 to public interface G0/1.
+- Configure static NAT for DMZ Server1 (192.168.100.20 -> 209.165.200.226).
+- Configure Extended ACL 110 on R1 G0/0 in to block ICMP to ISP server while permitting HTTP and other traffic.
+
+Devices:
+- Routers: R1 (2911), ISP (2911)
+- Switches: S1 (2960-24TT)
+- PCs: PC1
+- Servers: Server1, WebISP
+
+Addressing Table:
+| Device | Interface | IP Address | Subnet Mask | Default Gateway |
+| R1 | G0/0 | 192.168.100.1 | 255.255.255.0 | N/A |
+| R1 | G0/1 | 209.165.200.225 | 255.255.255.252 | N/A |
+| ISP | G0/0 | 209.165.200.226 | 255.255.255.252 | N/A |
+| ISP | G0/1 | 203.0.113.1 | 255.255.255.0 | N/A |
+| PC1 | NIC | 192.168.100.10 | 255.255.255.0 | 192.168.100.1 |
+| Server1 | NIC | 192.168.100.20 | 255.255.255.0 | 192.168.100.1 |
+| WebISP | NIC | 203.0.113.10 | 255.255.255.0 | 203.0.113.1 |
+
+Connections:
+- R1 G0/0 -- S1 G0/1
+- PC1 Fa0 -- S1 Fa0/1
+- Server1 Fa0 -- S1 Fa0/2
+- R1 G0/1 -- ISP G0/0
+- ISP G0/1 -- WebISP Fa0
+
+Configuration:
+- Default route on R1 via 209.165.200.226
+- Configure PAT overload on R1 with G0/0 inside and G0/1 outside.
+- Static NAT 192.168.100.20 -> 209.165.200.226
+- Extended ACL 110 on R1 G0/0 in: deny icmp 192.168.100.0/24 to 203.0.113.10
+- Enable HTTP on WebISP and Server1.
+- Ping from PC1 to 203.0.113.10.

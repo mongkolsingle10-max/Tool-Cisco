@@ -1,0 +1,77 @@
+========================================================================
+PacketLab AI — Device Configurations
+Project : Lab 07: Enterprise PAT/NAT Overload & Extended ACL Security
+Mode    : auto_solve
+========================================================================
+
+### DEVICE: R1 (2911 / router) ###
+enable
+configure terminal
+hostname R1
+no ip domain-lookup
+interface GigabitEthernet0/0
+ ip address 192.168.100.1 255.255.255.0
+ ip nat outside
+ ip access-group 110 in
+ no shutdown
+interface GigabitEthernet0/1
+ ip address 209.165.200.225 255.255.255.252
+ ip nat inside
+ no shutdown
+ip route 0.0.0.0 0.0.0.0 209.165.200.226
+ip nat inside source static 192.168.100.20 209.165.200.226
+ip nat inside source static 192.168.100.20 209.165.200.226
+access-list 1 permit 209.165.200.224 0.0.0.3
+ip nat inside source list 1 interface GigabitEthernet0/0 overload
+access-list 110 deny tcp any any eq 80
+access-list 110 permit ip any any
+access-list 110 deny icmp 192.168.100.0 0.0.0.255 host 203.0.113.10
+end
+copy running-config startup-config
+
+### DEVICE: ISP (2911 / router) ###
+enable
+configure terminal
+hostname ISP
+no ip domain-lookup
+interface GigabitEthernet0/0
+ ip address 209.165.200.226 255.255.255.252
+ no shutdown
+interface GigabitEthernet0/1
+ ip address 203.0.113.1 255.255.255.0
+ no shutdown
+end
+copy running-config startup-config
+
+### DEVICE: S1 (2960-24TT / l2_switch) ###
+enable
+configure terminal
+hostname S1
+no ip domain-lookup
+interface FastEthernet0/1
+ no shutdown
+interface FastEthernet0/2
+ no shutdown
+interface GigabitEthernet0/1
+ no shutdown
+end
+copy running-config startup-config
+
+### DEVICE: PC1 (PC-PT / pc) ###
+! Non-IOS Device: PC1 (PC-PT)
+! IPv4 Address : 192.168.100.10
+! Subnet Mask  : 255.255.255.0
+! Default GW   : 192.168.100.1
+
+### DEVICE: Server1 (Server-PT / server) ###
+! Non-IOS Device: Server1 (Server-PT)
+! IPv4 Address : 192.168.100.20
+! Subnet Mask  : 255.255.255.0
+! Default GW   : 192.168.100.1
+! Enabled Server Services: HTTP
+
+### DEVICE: WebISP (Server-PT / server) ###
+! Non-IOS Device: WebISP (Server-PT)
+! IPv4 Address : 203.0.113.10
+! Subnet Mask  : 255.255.255.0
+! Default GW   : 203.0.113.1

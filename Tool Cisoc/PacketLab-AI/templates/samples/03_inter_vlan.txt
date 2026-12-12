@@ -1,0 +1,38 @@
+Title: Inter-VLAN Routing using Router-on-a-Stick
+Objectives:
+- Configure VLAN 10 (Admin), VLAN 20 (Faculty), and VLAN 30 (Student) on S1.
+- Configure 802.1Q trunk between R1 G0/0 and S1 G0/1.
+- Configure Router-on-a-Stick subinterfaces on R1 G0/0.10, G0/0.20, and G0/0.30.
+- Verify inter-VLAN connectivity across all three VLANs.
+
+Devices:
+- Routers: R1 (2911)
+- Switches: S1 (2960-24TT)
+- PCs: PC1, PC2, PC3
+
+VLANs:
+- VLAN 10: Admin (192.168.10.0/24)
+- VLAN 20: Faculty (192.168.20.0/24)
+- VLAN 30: Student (192.168.30.0/24)
+
+Addressing Table:
+| Device | Interface | IP Address | Subnet Mask | Default Gateway |
+| R1 | G0/0.10 | 192.168.10.1 | 255.255.255.0 | N/A |
+| R1 | G0/0.20 | 192.168.20.1 | 255.255.255.0 | N/A |
+| R1 | G0/0.30 | 192.168.30.1 | 255.255.255.0 | N/A |
+| PC1 | NIC | 192.168.10.10 | 255.255.255.0 | 192.168.10.1 |
+| PC2 | NIC | 192.168.20.10 | 255.255.255.0 | 192.168.20.1 |
+| PC3 | NIC | 192.168.30.10 | 255.255.255.0 | 192.168.30.1 |
+
+Connections:
+- R1 G0/0 -- S1 G0/1
+- PC1 Fa0 -- S1 Fa0/1
+- PC2 Fa0 -- S1 Fa0/2
+- PC3 Fa0 -- S1 Fa0/3
+
+Instructions:
+- Configure router-on-a-stick on R1 G0/0 and trunk on S1 G0/1.
+- S1 Fa0/1 -> VLAN 10
+- S1 Fa0/2 -> VLAN 20
+- S1 Fa0/3 -> VLAN 30
+- Ping from PC1 to 192.168.20.10 and PC1 to 192.168.30.10.

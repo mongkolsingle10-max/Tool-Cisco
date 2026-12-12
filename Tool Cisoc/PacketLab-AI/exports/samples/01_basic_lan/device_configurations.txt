@@ -1,0 +1,80 @@
+========================================================================
+PacketLab AI — Device Configurations
+Project : Lab 01: Basic LAN Topology with SSH & HTTP/DNS Server
+Mode    : auto_solve
+========================================================================
+
+### DEVICE: R1 (2911 / router) ###
+enable
+configure terminal
+service password-encryption
+hostname R1
+no ip domain-lookup
+enable secret cisco
+ip domain-name lab.local
+username admin secret cisco123
+ip ssh version 2
+interface GigabitEthernet0/0
+ ip address 192.168.10.1 255.255.255.0
+ no shutdown
+line con 0
+ password cisco
+ login
+ logging synchronous
+line vty 0 4
+ login local
+ transport input ssh
+end
+copy running-config startup-config
+
+### DEVICE: S1 (2960-24TT / l2_switch) ###
+enable
+configure terminal
+service password-encryption
+hostname S1
+no ip domain-lookup
+enable secret cisco
+ip domain-name lab.local
+username admin secret cisco123
+ip ssh version 2
+interface FastEthernet0/1
+ no shutdown
+interface FastEthernet0/2
+ no shutdown
+interface FastEthernet0/3
+ no shutdown
+interface GigabitEthernet0/1
+ no shutdown
+interface Vlan1
+ ip address 192.168.10.2 255.255.255.0
+ no shutdown
+ip default-gateway 192.168.10.1
+line con 0
+ password cisco
+ login
+ logging synchronous
+line vty 0 4
+ login local
+ transport input ssh
+end
+copy running-config startup-config
+
+### DEVICE: PC1 (PC-PT / pc) ###
+! Non-IOS Device: PC1 (PC-PT)
+! IPv4 Address : 192.168.10.10
+! Subnet Mask  : 255.255.255.0
+! Default GW   : 192.168.10.1
+
+### DEVICE: PC2 (PC-PT / pc) ###
+! Non-IOS Device: PC2 (PC-PT)
+! IPv4 Address : 192.168.10.11
+! Subnet Mask  : 255.255.255.0
+! Default GW   : 192.168.10.1
+
+### DEVICE: Server1 (Server-PT / server) ###
+! Non-IOS Device: Server1 (Server-PT)
+! IPv4 Address : 192.168.10.20
+! Subnet Mask  : 255.255.255.0
+! Default GW   : 192.168.10.1
+! Enabled Server Services: HTTP, DNS
+!   DNS A-REC: www.packetlab.local -> 192.168.10.20

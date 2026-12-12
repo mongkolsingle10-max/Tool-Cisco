@@ -1,0 +1,39 @@
+Title: Multi-Switch VLANs, 802.1Q Trunking and Port Security
+Objectives:
+- Create VLAN 10 (Sales), VLAN 20 (Engineering), and Native VLAN 99 (Management) on S1 and S2.
+- Configure access ports with port security (maximum 2, violation restrict) and Rapid-PVST.
+- Configure 802.1Q trunk between S1 and S2 carrying VLANs 10, 20, and 99.
+
+Devices:
+- Switches: S1 (2960-24TT), S2 (2960-24TT)
+- PCs: PC1, PC2, PC3, PC4
+
+VLANs:
+- VLAN 10: Sales (192.168.10.0/24)
+- VLAN 20: Engineering (192.168.20.0/24)
+- VLAN 99: NativeMgmt (192.168.99.0/24)
+
+Addressing Table:
+| Device | Interface | IP Address | Subnet Mask | Default Gateway |
+| S1 | Vlan99 | 192.168.99.2 | 255.255.255.0 | 192.168.99.1 |
+| S2 | Vlan99 | 192.168.99.3 | 255.255.255.0 | 192.168.99.1 |
+| PC1 | NIC | 192.168.10.10 | 255.255.255.0 | 192.168.10.1 |
+| PC2 | NIC | 192.168.20.10 | 255.255.255.0 | 192.168.20.1 |
+| PC3 | NIC | 192.168.10.11 | 255.255.255.0 | 192.168.10.1 |
+| PC4 | NIC | 192.168.20.11 | 255.255.255.0 | 192.168.20.1 |
+
+Connections:
+- S1 G0/1 -- S2 G0/1
+- PC1 Fa0 -- S1 Fa0/1
+- PC2 Fa0 -- S1 Fa0/2
+- PC3 Fa0 -- S2 Fa0/1
+- PC4 Fa0 -- S2 Fa0/2
+
+Instructions:
+- Native VLAN 99 on trunk S1 G0/1 and S2 G0/1.
+- S1 Fa0/1 -> VLAN 10
+- S1 Fa0/2 -> VLAN 20
+- S2 Fa0/1 -> VLAN 10
+- S2 Fa0/2 -> VLAN 20
+- Enable rapid-pvst and port-security maximum 2 violation restrict.
+- Ping from PC1 to 192.168.10.11 and PC2 to 192.168.20.11.

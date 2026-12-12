@@ -1,0 +1,122 @@
+========================================================================
+PacketLab AI — Device Configurations
+Project : Lab 05: Three-Router Single-Area OSPF Network
+Mode    : auto_solve
+========================================================================
+
+### DEVICE: R1 (2911 / router) ###
+enable
+configure terminal
+hostname R1
+no ip domain-lookup
+interface GigabitEthernet0/0
+ ip address 192.168.1.1 255.255.255.0
+ no shutdown
+interface Serial0/0/0
+ ip address 10.1.1.1 255.255.255.252
+ clock rate 128000
+ no shutdown
+router ospf 1
+ router-id 1.1.1.1
+ passive-interface GigabitEthernet0/0
+ network 192.168.1.0 0.0.0.255 area 0
+ network 10.1.1.0 0.0.0.3 area 0
+end
+copy running-config startup-config
+
+### DEVICE: R2 (2911 / router) ###
+enable
+configure terminal
+hostname R2
+no ip domain-lookup
+interface GigabitEthernet0/0
+ ip address 192.168.2.1 255.255.255.0
+ no shutdown
+interface Serial0/0/0
+ ip address 10.1.1.2 255.255.255.252
+ no shutdown
+interface Serial0/0/1
+ ip address 10.2.2.1 255.255.255.252
+ clock rate 128000
+ no shutdown
+router ospf 1
+ router-id 2.2.2.2
+ passive-interface GigabitEthernet0/0
+ network 192.168.2.0 0.0.0.255 area 0
+ network 10.1.1.0 0.0.0.3 area 0
+ network 10.2.2.0 0.0.0.3 area 0
+end
+copy running-config startup-config
+
+### DEVICE: R3 (2911 / router) ###
+enable
+configure terminal
+hostname R3
+no ip domain-lookup
+interface GigabitEthernet0/0
+ ip address 192.168.3.1 255.255.255.0
+ no shutdown
+interface Serial0/0/0
+ ip address 10.2.2.2 255.255.255.252
+ no shutdown
+router ospf 1
+ router-id 3.3.3.3
+ passive-interface GigabitEthernet0/0
+ network 192.168.3.0 0.0.0.255 area 0
+ network 10.2.2.0 0.0.0.3 area 0
+end
+copy running-config startup-config
+
+### DEVICE: S1 (2960-24TT / l2_switch) ###
+enable
+configure terminal
+hostname S1
+no ip domain-lookup
+interface FastEthernet0/1
+ no shutdown
+interface GigabitEthernet0/1
+ no shutdown
+end
+copy running-config startup-config
+
+### DEVICE: S2 (2960-24TT / l2_switch) ###
+enable
+configure terminal
+hostname S2
+no ip domain-lookup
+interface FastEthernet0/1
+ no shutdown
+interface GigabitEthernet0/1
+ no shutdown
+end
+copy running-config startup-config
+
+### DEVICE: S3 (2960-24TT / l2_switch) ###
+enable
+configure terminal
+hostname S3
+no ip domain-lookup
+interface FastEthernet0/1
+ no shutdown
+interface GigabitEthernet0/1
+ no shutdown
+end
+copy running-config startup-config
+
+### DEVICE: PC1 (PC-PT / pc) ###
+! Non-IOS Device: PC1 (PC-PT)
+! IPv4 Address : 192.168.1.10
+! Subnet Mask  : 255.255.255.0
+! Default GW   : 192.168.1.1
+
+### DEVICE: PC2 (PC-PT / pc) ###
+! Non-IOS Device: PC2 (PC-PT)
+! IPv4 Address : 192.168.2.10
+! Subnet Mask  : 255.255.255.0
+! Default GW   : 192.168.2.1
+
+### DEVICE: PC3 (PC-PT / pc) ###
+! Non-IOS Device: PC3 (PC-PT)
+! IPv4 Address : 192.168.3.10
+! Subnet Mask  : 255.255.255.0
+! Default GW   : 192.168.3.1

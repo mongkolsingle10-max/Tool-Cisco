@@ -1,0 +1,40 @@
+Title: Three-Router Single-Area OSPF Network
+Objectives:
+- Configure three Cisco 2911 routers (R1, R2, R3) running OSPF process 1 Area 0.
+- Set explicit OSPF router-ids and passive LAN interfaces.
+- Verify OSPF adjacency and full reachability between PC1, PC2, and PC3.
+
+Devices:
+- Routers: R1 (2911), R2 (2911), R3 (2911)
+- Switches: S1 (2960-24TT), S2 (2960-24TT), S3 (2960-24TT)
+- PCs: PC1, PC2, PC3
+
+Addressing Table:
+| Device | Interface | IP Address | Subnet Mask | Default Gateway |
+| R1 | G0/0 | 192.168.1.1 | 255.255.255.0 | N/A |
+| R1 | S0/0/0 | 10.1.1.1 | 255.255.255.252 | N/A |
+| R2 | G0/0 | 192.168.2.1 | 255.255.255.0 | N/A |
+| R2 | S0/0/0 | 10.1.1.2 | 255.255.255.252 | N/A |
+| R2 | S0/0/1 | 10.2.2.1 | 255.255.255.252 | N/A |
+| R3 | G0/0 | 192.168.3.1 | 255.255.255.0 | N/A |
+| R3 | S0/0/0 | 10.2.2.2 | 255.255.255.252 | N/A |
+| PC1 | NIC | 192.168.1.10 | 255.255.255.0 | 192.168.1.1 |
+| PC2 | NIC | 192.168.2.10 | 255.255.255.0 | 192.168.2.1 |
+| PC3 | NIC | 192.168.3.10 | 255.255.255.0 | 192.168.3.1 |
+
+Connections:
+- R1 S0/0/0 (DCE) -- R2 S0/0/0
+- R2 S0/0/1 (DCE) -- R3 S0/0/0
+- R1 G0/0 -- S1 G0/1
+- R2 G0/0 -- S2 G0/1
+- R3 G0/0 -- S3 G0/1
+- PC1 Fa0 -- S1 Fa0/1
+- PC2 Fa0 -- S2 Fa0/1
+- PC3 Fa0 -- S3 Fa0/1
+
+Routing:
+- Configure OSPF process 1 area 0 on R1, R2, and R3.
+- R1 router-id 1.1.1.1
+- R2 router-id 2.2.2.2
+- R3 router-id 3.3.3.3
+- Ping from PC1 to 192.168.3.10 and traceroute from PC1 to 192.168.3.10.
